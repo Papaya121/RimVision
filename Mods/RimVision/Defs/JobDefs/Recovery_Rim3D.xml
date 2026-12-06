@@ -2,13 +2,13 @@
 <Defs>
   <JobDef>
     <defName>Recovery_Rim3DResearch</defName>
-    <driverClass>Recovery.Rim3D.JobDriver_Rim3DResearch, Recovery.Rim3D</driverClass>
+    <driverClass>RimVision.JobDriver_RimVisionResearch, RimVision</driverClass>
     <reportString>researching.</reportString>
     <allowOpportunisticPrefix>true</allowOpportunisticPrefix>
   </JobDef>
   <JobDef>
     <defName>Recovery_Rim3DTend</defName>
-    <driverClass>Recovery.Rim3D.JobDriver_Rim3DTend, Recovery.Rim3D</driverClass>
+    <driverClass>RimVision.JobDriver_RimVisionTend, RimVision</driverClass>
     <reportString>tending TargetA.</reportString>
     <allowOpportunisticPrefix>false</allowOpportunisticPrefix>
     <dropThingBeforeJob>false</dropThingBeforeJob>
@@ -17,7 +17,7 @@
   </JobDef>
   <JobDef>
     <defName>Recovery_Rim3DBuild</defName>
-    <driverClass>Recovery.Rim3D.JobDriver_Rim3DBuild, Recovery.Rim3D</driverClass>
+    <driverClass>RimVision.JobDriver_RimVisionBuild, RimVision</driverClass>
     <reportString>building TargetA.</reportString>
     <allowOpportunisticPrefix>false</allowOpportunisticPrefix>
     <dropThingBeforeJob>false</dropThingBeforeJob>
@@ -25,13 +25,13 @@
   </JobDef>
   <JobDef>
     <defName>Recovery_Rim3DIngest</defName>
-    <driverClass>Recovery.Rim3D.JobDriver_Rim3DIngest, Recovery.Rim3D</driverClass>
+    <driverClass>RimVision.JobDriver_RimVisionIngest, RimVision</driverClass>
     <reportString>consuming TargetA.</reportString>
     <allowOpportunisticPrefix>false</allowOpportunisticPrefix>
   </JobDef>
   <JobDef>
     <defName>Recovery_Rim3DControl</defName>
-    <driverClass>Recovery.Rim3D.JobDriver_Rim3DControl, Recovery.Rim3D</driverClass>
+    <driverClass>RimVision.JobDriver_RimVisionControl, RimVision</driverClass>
     <reportString>controlled by the player in 3D.</reportString>
     <casualInterruptible>false</casualInterruptible>
     <suspendable>false</suspendable>
@@ -44,7 +44,7 @@
   </JobDef>
   <JobDef>
     <defName>Recovery_Rim3DSleep</defName>
-    <driverClass>Recovery.Rim3D.JobDriver_Rim3DSleep, Recovery.Rim3D</driverClass>
+    <driverClass>RimVision.JobDriver_RimVisionSleep, RimVision</driverClass>
     <reportString>resting in bed.</reportString>
     <casualInterruptible>false</casualInterruptible>
     <suspendable>false</suspendable>

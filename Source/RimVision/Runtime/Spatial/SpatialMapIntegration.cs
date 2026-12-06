@@ -1,10 +1,10 @@
 ﻿using System;
-using Recovery.Rim3D.API;
+using RimVision.API;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -14,12 +14,15 @@ namespace Recovery.Rim3D
         CommandBuffer _layerStencilClear;
         internal Transform VisualLayerRoot => root.transform;
         internal Map SpatialMap => map;
+        const float RoofThickness = .12f;
+        internal const float DefaultRoofHeight = 2.5f + RoofThickness;
+        float SpatialCeilingHeight => SpatialRoofHeight - RoofThickness;
         float SpatialRoofHeight
         {
             get
             {
-                float height = _spatialProvider?.RoofHeight(map) ?? 2.06f;
-                return RimVisionSpatial.Finite(height) && height > .12f ? height : 2.06f;
+                float height = _spatialProvider?.RoofHeight(map) ?? DefaultRoofHeight;
+                return RimVisionSpatial.Finite(height) && height > RoofThickness ? height : DefaultRoofHeight;
             }
         }
 
@@ -118,6 +121,8 @@ namespace Recovery.Rim3D
             LightningStrikePatch.Struck -= OnLightningStrike;
             _neighborMapRendering?.Dispose();
             _neighborMapRendering = null;
+            _ambientOcclusion?.Dispose();
+            _ambientOcclusion = null;
             _visualLayer = true;
             root.SetActive(false);
         }
@@ -205,7 +210,7 @@ namespace Recovery.Rim3D
                 UpdateHeldThings();
                 UpdateSceneActors(camera.transform.localPosition);
                 PrepareSceneRendering(out _, out _, out _, out _);
-                camera.Render();
+                _offscreenCameraRendering.Render();
             }
             finally { camera.targetTexture = null; root.SetActive(false); }
         }
@@ -234,26 +239,26 @@ namespace Recovery.Rim3D
 
         internal bool RequestLayerAction(string id, Map targetMap, Thing target, IntVec3 cell, int value)
         {
-            if (_apiDisposed || _visualLayer || simulationOnly || !FirstPerson || !controller.Active || Rim3DMultiplayer.Simulating) return false;
+            if (_apiDisposed || _visualLayer || simulationOnly || !FirstPerson || !controller.Active || RimVisionMultiplayer.Simulating) return false;
             var context = new RimVisionLayerActionContext(ControlledPawn, targetMap, target, cell, value);
             Rand.PushState();
             bool accepted;
             try { accepted = RimVisionSpatial.ValidateAction(id, context, out _); }
             finally { Rand.PopState(); }
             if (!accepted) return false;
-            if (Rim3DMultiplayer.Active)
+            if (RimVisionMultiplayer.Active)
             {
-                if (Rim3DMultiplayer.SendLayerAction == null) return false;
-                Rim3DMultiplayer.SendLayerAction(controller, id, targetMap, target, cell, value);
+                if (RimVisionMultiplayer.SendLayerAction == null) return false;
+                RimVisionMultiplayer.SendLayerAction(controller, id, targetMap, target, cell, value);
                 return true;
             }
-            _apiRequests.Enqueue((ControlledPawn, new Rim3DCommand { Kind = id, Target = target, Cell = cell, Count = value }, targetMap, 0));
+            _apiRequests.Enqueue((ControlledPawn, new RimVisionCommand { Kind = id, Target = target, Cell = cell, Count = value }, targetMap, 0));
             return true;
         }
 
         public bool ExecuteLayerAction(string id, Map targetMap, Thing target, IntVec3 cell, int value)
         {
-            if (!Rim3DMultiplayer.Simulating || !controller.Active) return false;
+            if (!RimVisionMultiplayer.Simulating || !controller.Active) return false;
             return ApplyLayerAction(id, targetMap, target, cell, value);
         }
 
@@ -263,7 +268,7 @@ namespace Recovery.Rim3D
         bool TryApplyLayerAction(string id, Map targetMap, Thing target, IntVec3 cell, int value, out string reason, int requestId = 0, Action<RimVisionJobEvent> jobResult = null)
         {
             reason = null;
-            if (_apiDisposed || !controller.Active || Rim3DMultiplayer.LocalInput) return false;
+            if (_apiDisposed || !controller.Active || RimVisionMultiplayer.LocalInput) return false;
             try
             {
                 var context = new RimVisionLayerActionContext(ControlledPawn, targetMap, target, cell, value);

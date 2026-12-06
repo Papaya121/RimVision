@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -33,7 +33,7 @@ namespace Recovery.Rim3D
                     var bounds = new Bounds(_view.root.transform.position +
                         new Vector3((candidate.x + .5f) * ChunkSize, 16, (candidate.y + .5f) * ChunkSize),
                         new Vector3(ChunkSize + 16, 64, ChunkSize + 16));
-                    if (Rim3DSettings.Current.EffectsEnabled(Rim3DSettings.Current.GroundShadows))
+                    if (RimVisionSettings.Current.EffectsEnabled(RimVisionSettings.Current.GroundShadows))
                         bounds.Encapsulate(ProjectedShadowBounds(bounds));
                     if (!GeometryUtility.TestPlanesAABB(_geometryUpdatePlanes, bounds)) continue;
                     key = candidate;

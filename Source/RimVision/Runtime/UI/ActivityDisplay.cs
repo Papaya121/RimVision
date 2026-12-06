@@ -5,7 +5,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -52,11 +52,11 @@ namespace Recovery.Rim3D
 
         // Use native time speed so job ticks, costs and other pawns stay consistent.
         // Multiplayer time belongs to the shared session, not a local preference.
-        bool ActionAccelerationEnabled => Rim3DMultiplayer.Active ?
-            Rim3DMultiplayer.ActionAccelerationEnabled?.Invoke(map) == true : Rim3DSettings.Current.AccelerateActions;
-        public bool AcceleratingAction => Rim3DMultiplayer.Active ?
-            Rim3DMultiplayer.ActionAccelerationActive?.Invoke(map) == true : FirstPerson && Rim3DSettings.Current.AccelerateActions &&
-            !Rim3DMultiplayer.Active && !PausedByPlayer && !FallPresentationActive &&
+        bool ActionAccelerationEnabled => RimVisionMultiplayer.Active ?
+            RimVisionMultiplayer.ActionAccelerationEnabled?.Invoke(map) == true : RimVisionSettings.Current.AccelerateActions;
+        public bool AcceleratingAction => RimVisionMultiplayer.Active ?
+            RimVisionMultiplayer.ActionAccelerationActive?.Invoke(map) == true : FirstPerson && RimVisionSettings.Current.AccelerateActions &&
+            !RimVisionMultiplayer.Active && !PausedByPlayer && !FallPresentationActive &&
             controller.Active && controller.IsActing && !controller.WaitingForManualApproach &&
             ControlledPawn != null && !ControlledPawn.Drafted && !ControlledPawn.Downed &&
             !ControlledPawn.Dead && !ControlledPawn.pather.Moving &&
@@ -64,9 +64,9 @@ namespace Recovery.Rim3D
 
         void ToggleActionAcceleration()
         {
-            if (Rim3DMultiplayer.Active) { Rim3DMultiplayer.ToggleActionAcceleration?.Invoke(map); return; }
-            Rim3DSettings.Current.AccelerateActions = !Rim3DSettings.Current.AccelerateActions;
-            LoadedModManager.GetMod<Rim3DMod>()?.WriteSettings();
+            if (RimVisionMultiplayer.Active) { RimVisionMultiplayer.ToggleActionAcceleration?.Invoke(map); return; }
+            RimVisionSettings.Current.AccelerateActions = !RimVisionSettings.Current.AccelerateActions;
+            LoadedModManager.GetMod<RimVisionMod>()?.WriteSettings();
         }
 
         public void DrawActionAcceleration(Rect viewport) => _hudPresentation.DrawActionAcceleration(viewport);
@@ -213,7 +213,7 @@ namespace Recovery.Rim3D
                 if (building == null || (building is Building_Door door && door.Open))
                 { lastCell = sampleCell; continue; }
                 float height = building is Building_Door ? 1.7f :
-                    building.def.Fillage == FillCategory.Full || building.def.mineable ? 2f : .65f;
+                    building.def.Fillage == FillCategory.Full || building.def.mineable ? SolidBuildingHeight(building.def) : .65f;
                 if (sample.y >= 0 && sample.y < height) return false;
             }
             point = new Vector2(viewport.x + projected.x * viewport.width,
@@ -227,11 +227,18 @@ namespace Recovery.Rim3D
         {
             if (activityStyle == null)
             {
-                activityStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.MiddleCenter,
-                    wordWrap = false, clipping = TextClipping.Clip };
-                activityStyle.normal.textColor = Color.white;
-                countStyle = new GUIStyle(activityStyle) { fontStyle = FontStyle.Bold, fontSize = 13 };
-                hudStyle = new GUIStyle(activityStyle) { alignment = TextAnchor.MiddleLeft, fontSize = 14 };
+                var previousFont = Text.Font;
+                try
+                {
+                    Text.Font = GameFont.Tiny;
+                    activityStyle = new GUIStyle(Text.CurFontStyle) { alignment = TextAnchor.MiddleCenter,
+                        wordWrap = false, clipping = TextClipping.Clip };
+                    countStyle = new GUIStyle(activityStyle);
+                    Text.Font = GameFont.Small;
+                    hudStyle = new GUIStyle(Text.CurFontStyle) { alignment = TextAnchor.MiddleLeft,
+                        wordWrap = false, clipping = TextClipping.Clip };
+                }
+                finally { Text.Font = previousFont; }
             }
             var oldColor = GUI.color;
             GUI.color = Color.white;
@@ -321,7 +328,7 @@ namespace Recovery.Rim3D
         float PawnStandingSpriteTop(Pawn pawn)
         {
             float top = PawnCollisionSpriteTop(pawn);
-            if (Rim3DMultiplayer.Active && pawnCards.ContainsKey(pawn) && pawnViews.TryGetValue(pawn, out var view) &&
+            if (RimVisionMultiplayer.Active && pawnCards.ContainsKey(pawn) && pawnViews.TryGetValue(pawn, out var view) &&
                 !view.Prone && view.Bed == null)
                 top += PawnControl.CrouchDepth * view.CrouchBlend;
             return top;
@@ -334,6 +341,8 @@ namespace Recovery.Rim3D
         string ActionReport(Pawn pawn) => _hudPresentation.ActionReport(pawn);
 
         void DrawPawnHud(Rect viewport) => _hudPresentation.DrawPawnHud(viewport);
+
+        internal void DrawCarriedThingHud() => _hudPresentation.DrawCarriedThingHud();
 
         void HudThing(Rect rect, Thing thing, string emptyText) => _hudPresentation.HudThing(rect, thing, emptyText);
 
@@ -360,7 +369,7 @@ namespace Recovery.Rim3D
             {
                 if (_view.constructionMenu || _view.actionMenu || _view.statusMenu || _view.ExternalInputBlocked) return;
                 bool showAcceleration = _view.FirstPerson && _view.ActionAccelerationEnabled;
-                bool showPawnLock = Rim3DMultiplayer.Active && Rim3DMultiplayer.PawnLockEnabled?.Invoke() == true;
+                bool showPawnLock = RimVisionMultiplayer.Active && RimVisionMultiplayer.PawnLockEnabled?.Invoke() == true;
                 if (!showAcceleration && !showPawnLock) return;
 
                 bool active = _view.AcceleratingAction && !Find.TickManager.Paused && Find.TickManager.TickRateMultiplier > 1;
@@ -408,7 +417,7 @@ namespace Recovery.Rim3D
                     {
                         TooltipHandler.TipRegion(panel, (active ? "Rim3D_ActionAccelerationActive" :
                             "Rim3D_ActionAccelerationReady").TranslateBindings().ToString() +
-                            (Rim3DMultiplayer.Active ? "\n" + "Rim3D_ActionAccelerationMultiplayer".TranslateBindings().ToString() : ""));
+                            (RimVisionMultiplayer.Active ? "\n" + "Rim3D_ActionAccelerationMultiplayer".TranslateBindings().ToString() : ""));
                         if (Widgets.ButtonInvisible(panel)) _view.ToggleActionAcceleration();
                     }
                 }
@@ -480,13 +489,28 @@ namespace Recovery.Rim3D
                 var panel = new Rect(viewport.xMax - width - 12, Mathf.Max(8, viewport.height - 146), width, 136);
                 if (pawn.Dead || pawn.Downed || _view.controller.IsActing || !_view.Status.NullOrEmpty())
                     _view.Badge(new Rect(panel.x + 10, panel.y + 6, panel.width - 20, 24), _view.ActionReport(pawn), _view.hudStyle);
-                var carried = pawn.carryTracker?.CarriedThing;
+            }
+
+            internal void DrawCarriedThingHud()
+            {
+                if (!_view.FirstPerson || Event.current?.type != EventType.Repaint) return;
+                var layout = GetLayout(API.RimVisionHudElement.Activity);
+                if (layout?.DrawDefault != true) return;
+                var carried = _view.ControlledPawn?.carryTracker?.CarriedThing;
                 if (carried == null) return;
                 string carriedLabel = carried.LabelShort + (carried.stackCount > 1 ? " ×" + carried.stackCount : "");
+                var viewport = layout.Value.Viewport;
                 float carriedWidth = Mathf.Min(viewport.width - 24,
                     _view.hudStyle.CalcSize(new GUIContent(carriedLabel)).x + 36);
-                _view.HudThing(new Rect(viewport.center.x - carriedWidth * .5f, viewport.yMax - 110,
-                    carriedWidth, 30), carried, carriedLabel);
+                var previousColor = GUI.color;
+                GUI.BeginGroup(viewport);
+                try
+                {
+                    GUI.color = Color.white;
+                    _view.HudThing(new Rect((viewport.width - carriedWidth) * .5f, viewport.height - 110,
+                        carriedWidth, 30), carried, carriedLabel);
+                }
+                finally { GUI.EndGroup(); GUI.color = previousColor; }
             }
 
             internal void HudThing(Rect rect, Thing thing, string emptyText)
@@ -509,10 +533,6 @@ namespace Recovery.Rim3D
                 var oldColor = GUI.color;
                 var oldTextColor = style.normal.textColor;
                 GUI.color = new Color(1, 1, 1, alpha);
-                style.normal.textColor = new Color(0, 0, 0, .75f);
-                var shadow = rect;
-                shadow.position += new Vector2(1, 1);
-                GUI.Label(shadow, text, style);
                 style.normal.textColor = Color.white;
                 GUI.Label(rect, text, style);
                 style.normal.textColor = oldTextColor;
@@ -640,18 +660,18 @@ namespace Recovery.Rim3D
                     _view.ControlledPawn, false, carried, pawn == _view.ControlledPawn ? _view._aimBlend : 0,
                     pawn == _view.ControlledPawn ? _view._weaponRecoil : 0, pawn == _view.ControlledPawn ? _view.controller.LastMeleeAttackTick : -1000), ref frame);
                 transform.localPosition = frame.Pose.Position;
-                transform.localRotation = frame.Pose.Rotation.normalized;
+                transform.localRotation = frame.Pose.NormalizedRotation;
                 transform.localScale = frame.Scale;
                 card.Object.SetActive(frame.DrawItem);
                 card.VisualMuzzle = frame.Muzzle;
                 if (card.RightHand != null)
                 {
-                    card.RightHand.localPosition = frame.RightHand.Position; card.RightHand.localRotation = frame.RightHand.Rotation.normalized;
+                    card.RightHand.localPosition = frame.RightHand.Position; card.RightHand.localRotation = frame.RightHand.NormalizedRotation;
                     card.RightHand.localScale = frame.RightHandScale; card.RightHand.gameObject.SetActive(frame.DrawRightHand);
                 }
                 if (card.LeftHand != null)
                 {
-                    card.LeftHand.localPosition = frame.LeftHand.Position; card.LeftHand.localRotation = frame.LeftHand.Rotation.normalized;
+                    card.LeftHand.localPosition = frame.LeftHand.Position; card.LeftHand.localRotation = frame.LeftHand.NormalizedRotation;
                     card.LeftHand.localScale = frame.LeftHandScale; card.LeftHand.gameObject.SetActive(frame.DrawLeftHand);
                 }
             }
@@ -846,7 +866,7 @@ namespace Recovery.Rim3D
                 if (carried && pawn.Drafted && !human) visible = false;
                 bool aiming = pawn.stances?.curStance is Stance_Busy stance &&
                     (!stance.neverAimWeapon || stance.verb?.IsMeleeAttack == true) && stance.focusTarg.IsValid;
-                var manualAim = !carried && Rim3DMultiplayer.Active ? Rim3DMultiplayer.GetAim?.Invoke(pawn) : null;
+                var manualAim = !carried && RimVisionMultiplayer.Active ? RimVisionMultiplayer.GetAim?.Invoke(pawn) : null;
                 if (!carried) visible &= pawn.CurJob?.def.neverShowWeapon != true &&
                     (aiming || pawn.Drafted || PawnRenderUtility.CarryWeaponOpenly(pawn) || pawn.HostileTo(Faction.OfPlayer));
                 card.Object.SetActive(visible);
@@ -854,10 +874,10 @@ namespace Recovery.Rim3D
                 if (card.RunFrame != Time.frameCount)
                 {
                     card.RunFrame = Time.frameCount;
-                    card.AimBlend = Mathf.MoveTowards(card.AimBlend, !carried && Rim3DMultiplayer.Active &&
-                        Rim3DMultiplayer.GetWeaponAiming?.Invoke(pawn) == true ? 1 : 0, Mathf.Min(Time.unscaledDeltaTime, .1f) * 9);
+                    card.AimBlend = Mathf.MoveTowards(card.AimBlend, !carried && RimVisionMultiplayer.Active &&
+                        RimVisionMultiplayer.GetWeaponAiming?.Invoke(pawn) == true ? 1 : 0, Mathf.Min(Time.unscaledDeltaTime, .1f) * 9);
                     if (!Find.TickManager.Paused)
-                        card.RunBlend = Mathf.MoveTowards(card.RunBlend, !Rim3DSettings.Current.ShootWhileRunningEnabled && !carried && thing.def.IsRangedWeapon &&
+                        card.RunBlend = Mathf.MoveTowards(card.RunBlend, !RimVisionSettings.Current.ShootWhileRunningEnabled && !carried && thing.def.IsRangedWeapon &&
                             PawnControl.ForPawn(pawn)?.IsRunning == true ? 1 : 0, Mathf.Min(Time.unscaledDeltaTime, .1f) * 7);
                 }
                 if (eatSurface != null)
@@ -1119,7 +1139,7 @@ namespace Recovery.Rim3D
             {
                 var texture = material.mainTexture as Texture2D;
                 return (texture != null ? (UnityEngine.Object)texture : material, material.mainTextureScale,
-                    material.mainTextureOffset, texture != null ? texture.updateCount : 0);
+                    material.mainTextureOffset, texture != null ? TextureRevisions.Read(texture) : 0);
             }
 
             internal byte[] ReadVolumeMask(Material material, byte[] fallback, out int width, out int height)

@@ -6,7 +6,7 @@ using UnityEngine;
 using Verse;
 using Verse.Glow;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -62,6 +62,16 @@ namespace Recovery.Rim3D
         }
 
         internal bool HasGlowingThing(int thingId) => _glowingThingIds.Contains(thingId);
+
+        internal float FirstPersonBrightness(Map map, IntVec3 cell, Color ambient, Color sun)
+        {
+            if (!cell.InBounds(map)) return 1f;
+            float sky = map.roofGrid.Roofed(cell)
+                ? ambient.maxColorComponent * .32f
+                : ambient.maxColorComponent + sun.maxColorComponent * .65f;
+            float local = _gameLightMap.GetPixel(cell.x, cell.z).maxColorComponent;
+            return Mathf.Clamp(sky + local * 3.6f, .15f, 1f);
+        }
 
         internal void SetShaderGlobals(int lightMapId, int modelLightPositionsId)
         {

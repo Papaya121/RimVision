@@ -12,7 +12,7 @@ using Verse;
 using Verse.AI;
 using Stopwatch = System.Diagnostics.Stopwatch;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     internal static class PerformanceCapture
     {
@@ -44,6 +44,8 @@ namespace Recovery.Rim3D
             internal double Seconds;
             internal long Ticks;
             internal int Collections;
+            internal long CameraPasses, SubmittedDraws, CulledDraws, CulledChunks;
+            internal int TargetWidth, TargetHeight;
         }
 
         readonly struct Measurement
@@ -149,7 +151,7 @@ namespace Recovery.Rim3D
             {
                 var map = Map?.Disposed == true ? null : Map;
                 var manager = Current.Game == Game && Current.ProgramState == ProgramState.Playing ? Find.TickManager : null;
-                var settings = Rim3DSettings.Current;
+                var settings = RimVisionSettings.Current;
                 Timeline.AppendFormat(CultureInfo.InvariantCulture,
                     "{0:F2}\t{1}\t{2:F2}\t{3:F2}\t{4}\t{5}\t{6}\t{7}\t{8:F0}\t{9:F2}\t{10:F1}\t{11}\t{12:F2}\n",
                     Elapsed, Phases[Phase], WindowFrames / Math.Max(.0001, WindowSeconds),
@@ -212,6 +214,15 @@ namespace Recovery.Rim3D
                 foreach (var spike in Spikes)
                     text.AppendFormat(CultureInfo.InvariantCulture, "{0:F3}\t{1}\t{2:F3}\t{3}\t{4}\t{5}\n",
                         spike.At, Phases[spike.Phase], spike.Milliseconds, spike.Ticks, spike.Collections, spike.Work);
+                text.AppendLine("\nWAYLITH MAP CAMERA\nphase\tlast_target\tpasses\tsubmitted_draws\tculled_draws\tculled_chunks");
+                for (int phase = 0; phase < Stats.Length; phase++)
+                {
+                    var stats = Stats[phase];
+                    if (stats.CameraPasses == 0) continue;
+                    text.AppendFormat(CultureInfo.InvariantCulture, "{0}\t{1}x{2}\t{3}\t{4}\t{5}\t{6}\n",
+                        Phases[phase], stats.TargetWidth, stats.TargetHeight, stats.CameraPasses,
+                        stats.SubmittedDraws, stats.CulledDraws, stats.CulledChunks);
+                }
                 text.AppendLine("\nHOOK COVERAGE");
                 text.AppendLine("RimVision native dynamic draw gate decisions (also includes the final partial frame):");
                 text.AppendLine("phase\tnot_covered\tother_map\tgravship\tskipped");
@@ -228,6 +239,19 @@ namespace Recovery.Rim3D
         }
 
         static double Milliseconds(long ticks) => ticks * (1000d / Stopwatch.Frequency);
+        internal static void RecordRenderSubmission(int width, int height, int queued, int submitted, int culledChunks)
+        {
+            var session = _active;
+            if (session?.Ready != true || System.Threading.Thread.CurrentThread.ManagedThreadId != session.MainThread) return;
+            var stats = session.Stats[session.Phase];
+            stats.CameraPasses++;
+            stats.SubmittedDraws += submitted;
+            stats.CulledDraws += queued - submitted;
+            stats.CulledChunks += culledChunks;
+            stats.TargetWidth = width;
+            stats.TargetHeight = height;
+        }
+
         internal static void RecordNativeDrawDecision(NativeDrawDecision decision)
         {
             var session = _active;
@@ -237,12 +261,12 @@ namespace Recovery.Rim3D
         static double Percentile(List<double> sorted, double fraction) => sorted[Math.Min(sorted.Count - 1,
             Math.Max(0, (int)Math.Ceiling(sorted.Count * fraction) - 1))];
 
-        static int ReadTick(Map map) => map != null && !map.Disposed && Rim3DMultiplayer.Active && Rim3DMultiplayer.MapTicks != null
-            ? Rim3DMultiplayer.MapTicks(map) : Find.TickManager.TicksGame;
+        static int ReadTick(Map map) => map != null && !map.Disposed && RimVisionMultiplayer.Active && RimVisionMultiplayer.MapTicks != null
+            ? RimVisionMultiplayer.MapTicks(map) : Find.TickManager.TicksGame;
 
         static int CurrentPhase()
         {
-            var window = Rim3DPreview.Instance?.ActiveWindow;
+            var window = RimVisionPreview.Instance?.ActiveWindow;
             bool spatial = window?.IsOpen == true && window.View != null && !WorldRendererUtility.WorldSelected &&
                 Find.MainTabsRoot.OpenTab != MainButtonDefOf.Architect;
             return (spatial ? 2 : 0) + (Find.TickManager.Paused ? 1 : 0);
@@ -256,20 +280,26 @@ namespace Recovery.Rim3D
             try
             {
                 InstallHooks(session);
-                var settings = Rim3DSettings.Current;
+                var settings = RimVisionSettings.Current;
                 session.Header.AppendLine("RimVision performance capture v1");
                 session.Header.AppendLine("UTC: " + DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
                 session.Header.AppendLine("Assembly MVID: " + typeof(MapView).Module.ModuleVersionId);
                 session.Header.AppendLine("Game: " + VersionControl.CurrentVersionStringWithRev);
-                session.Header.AppendLine("Unity: " + Application.unityVersion + "; MP: " + Rim3DMultiplayer.Active);
+                session.Header.AppendLine("Unity: " + Application.unityVersion + "; MP: " + RimVisionMultiplayer.Active);
                 session.Header.AppendLine("CPU: " + SystemInfo.processorType + "; cores: " + SystemInfo.processorCount);
                 session.Header.AppendLine("GPU: " + SystemInfo.graphicsDeviceName + "; API: " + SystemInfo.graphicsDeviceType);
                 session.Header.AppendLine("OS: " + SystemInfo.operatingSystem + "; RAM MB: " + SystemInfo.systemMemorySize);
                 session.Header.AppendLine("Screen: " + Screen.width + "x" + Screen.height + "; vsync: " + QualitySettings.vSyncCount + "; target FPS: " + Application.targetFrameRate);
                 session.Header.AppendFormat(CultureInfo.InvariantCulture,
-                    "Settings: distance={0}, scale={1}, pawn texture cap={2}, AO={3}, shadows={4}, neighbor maps={5}\n",
+                    "Settings: distance={0}, scale={1}, pawn texture cap={2}, AO={3}, shadows={4}, neighbor maps={5}, AA={6}\n",
                     settings.ViewDistance, settings.RenderScale, settings.MaxPawnTextureResolution,
-                    settings.EffectsEnabled(settings.AmbientOcclusion), settings.EffectsEnabled(settings.GroundShadows), settings.NeighborMaps);
+                    settings.EffectsEnabled(settings.AmbientOcclusion), settings.EffectsEnabled(settings.GroundShadows), settings.NeighborMaps,
+                    settings.AntiAliasing);
+                session.Header.AppendFormat(CultureInfo.InvariantCulture,
+                    "Detail distances: grass={0}, items={1}, shadows={2}, AO={3}, tree cards={4}, full-resolution AO depth={5}, fixed tree cards={6}\n",
+                    settings.GrassDrawDistance, settings.GroundItemDrawDistance, settings.ShadowDrawDistance,
+                    settings.AmbientOcclusionDistance, settings.TreeCardDistance, settings.FullResolutionAmbientOcclusion,
+                    settings.FixedTreeCards);
                 session.Header.AppendLine("Maps at start:");
                 foreach (var map in Current.Game.Maps)
                     session.Header.AppendLine("  " + map.uniqueID + ": " + map.Size.x + "x" + map.Size.z + "; pawns=" + map.mapPawns.AllPawnsSpawned.Count);
@@ -398,6 +428,18 @@ namespace Recovery.Rim3D
             Add(typeof(Pawn_PathFollower), "PatherTick");
             Add(typeof(PawnControl), "Move", new[] { typeof(Vector2), typeof(float) });
             Add(typeof(PreviewWindow), "DoWindowContents");
+            Add(typeof(Camera), "Render", Type.EmptyTypes);
+            Add(typeof(OffscreenCameraRendering), "Render");
+#if !UNITY_EDITOR
+            Add(typeof(OffscreenCameraRendering), "PrepareDraws");
+            Add(typeof(OffscreenCameraRendering), "SubmitChunks");
+            Add(AccessTools.TypeByName("UnityStubs.Internal.MeshRendererDriver"), "Tick");
+            Add(typeof(Waylith.Rendering.MeshDrawSubmission), "CopyPendingCommands");
+            Add(AccessTools.TypeByName("RimWorldWaylith.Rendering.CameraTextureBaker"), "RecordAndSubmit");
+#endif
+            Add(typeof(ViewComposite), "Draw");
+            Add(typeof(AmbientOcclusion), "Render");
+            Add(AccessTools.Inner(typeof(MapView), "FirstPersonWeaponRenderer"), "Render");
             foreach (string name in new[] { "UpdateCamera", "UpdatePawnAppearances", "UpdatePawnPresentation",
                 "PreparePawnAppearance", "RefreshPawnForPicking", "CapturePawnAppearance", "UpdateHeldThings",
                 "UpdateWorldGeometry", "UpdateSpatialMaps", "UpdateCombatEffects", "PrepareSceneRendering",

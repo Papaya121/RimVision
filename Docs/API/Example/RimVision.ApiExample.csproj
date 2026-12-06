@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>RimVision.ApiExample</AssemblyName>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -11,8 +11,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Source/**/*.cs" />
-    <Reference Include="Recovery.Rim3D"><HintPath>$(RimVisionRoot)/Assemblies/Recovery.Rim3D.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Assembly-CSharp"><HintPath>$(GameRoot)/RimWorldWin64_Data/Managed/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="$(GameRoot)/RimWorldWin64_Data/Managed/UnityEngine*.dll"><Private>false</Private></Reference>
+    <Reference Include="RimVision"><HintPath>$(RimVisionRoot)/Assemblies/RimVision.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(GameRoot)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityStubs"><HintPath>$(GameRoot)/UnityStubs.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>

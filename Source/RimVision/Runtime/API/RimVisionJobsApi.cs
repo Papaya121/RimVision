@@ -4,7 +4,7 @@ using HarmonyLib;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public enum RimVisionJobStatus { None, Queued, Running, Succeeded, Failed, Interrupted, Rejected, Detached }
     public readonly struct RimVisionJobEvent
@@ -64,13 +64,13 @@ namespace Recovery.Rim3D.API
         public static void NotifyStarted(Pawn pawn, Job job)
         {
             EnsureGame();
-            if (!Rim3DMultiplayer.GameExecution || job == null || !Tracked.TryGetValue(job, out var tracked) || tracked.Pawn != pawn || tracked.Started) return;
+            if (!RimVisionMultiplayer.GameExecution || job == null || !Tracked.TryGetValue(job, out var tracked) || tracked.Pawn != pawn || tracked.Started) return;
             tracked.Started = true; tracked.Notify(job, RimVisionJobStatus.Running);
         }
         public static void NotifyEnded(Pawn pawn, Job job, JobCondition condition)
         {
             EnsureGame();
-            if (!Rim3DMultiplayer.GameExecution || job == null || !Tracked.TryGetValue(job, out var tracked) || tracked.Pawn != pawn) return;
+            if (!RimVisionMultiplayer.GameExecution || job == null || !Tracked.TryGetValue(job, out var tracked) || tracked.Pawn != pawn) return;
             Tracked.Remove(job);
             var status = condition == JobCondition.Succeeded ? RimVisionJobStatus.Succeeded :
                 condition == JobCondition.Incompletable || condition == JobCondition.Errored || condition == JobCondition.ErroredPather ? RimVisionJobStatus.Failed : RimVisionJobStatus.Interrupted;
@@ -79,14 +79,14 @@ namespace Recovery.Rim3D.API
         internal static void ReturnedToPool(Job job)
         {
             EnsureGame();
-            if (job == null || !Rim3DMultiplayer.GameExecution || !Tracked.TryGetValue(job, out var tracked)) return;
+            if (job == null || !RimVisionMultiplayer.GameExecution || !Tracked.TryGetValue(job, out var tracked)) return;
             if (tracked.Ordering && !tracked.Started) { Tracked.Remove(job); tracked.Notify(job, RimVisionJobStatus.Rejected, JobCondition.Incompletable); return; }
             NotifyEnded(tracked.Pawn, job, JobCondition.InterruptForced);
         }
     }
 }
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     [HarmonyPatch(typeof(Verse.Profile.MemoryUtility), nameof(Verse.Profile.MemoryUtility.ClearAllMapsAndWorld))]
     static class ApiJobGameClosedPatch

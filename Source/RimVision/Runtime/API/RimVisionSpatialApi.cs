@@ -4,7 +4,7 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     [Flags]
     public enum RimVisionPickMask { None = 0, Floor = 1, Roof = 2, Pawns = 4, Buildings = 8, Items = 16, Plants = 32, Plans = 64, All = 127 }
@@ -40,7 +40,7 @@ namespace Recovery.Rim3D.API
         public virtual bool SurfaceDependsOn(Map map, Map changedMap) => false;
         public virtual bool DrawMountain(Map map, IntVec3 cell) => true;
         public virtual bool DrawRoofTop(Map map, IntVec3 cell) => true;
-        public virtual float RoofHeight(Map map) => 2.06f;
+        public virtual float RoofHeight(Map map) => MapView.DefaultRoofHeight;
         public virtual bool PickThing(Thing thing) => DrawThing(thing);
         public virtual bool CanShootAcross(Map source, Map destination) => false;
         public virtual bool BlocksProjectile(Map map, IntVec3 cell, bool roof) => roof ? DrawRoof(map, cell) : DrawFloor(map, cell);
@@ -95,10 +95,10 @@ namespace Recovery.Rim3D.API
         internal static readonly ApiRegistry<LayerAction> Actions = new ApiRegistry<LayerAction>("spatial.actions", true);
 
         public static bool RequestAction(string id, Map targetMap, Thing target, IntVec3 cell, int value = 0) =>
-            Rim3DPreview.Instance?.ActiveWindow?.View?.RequestLayerAction(id, targetMap, target, cell, value) == true;
+            RimVisionPreview.Instance?.ActiveWindow?.View?.RequestLayerAction(id, targetMap, target, cell, value) == true;
 
         public static RimVisionActionRequest SubmitAction(string id, Map targetMap, Thing target, IntVec3 cell, int value = 0) =>
-            Rim3DPreview.Instance?.ActiveWindow?.View?.SubmitApiAction(id, targetMap, target, cell, value);
+            RimVisionPreview.Instance?.ActiveWindow?.View?.SubmitApiAction(id, targetMap, target, cell, value);
 
         public static IDisposable RegisterProvider(string id, RimVisionSpatialProvider provider, int priority = 0) =>
             Providers.Add(id, provider ?? throw new ArgumentNullException(nameof(provider)), priority);
@@ -178,7 +178,7 @@ namespace Recovery.Rim3D.API
 
         internal static bool TryStartTraversal(PawnControl control, Vector3 direction)
         {
-            if (Rim3DMultiplayer.LocalInput || !control.Active || control.IsActing || control.IsResting) return false;
+            if (RimVisionMultiplayer.LocalInput || !control.Active || control.IsActing || control.IsResting) return false;
             var pawn = control.Pawn;
             var provider = Resolve(pawn.Map);
             var context = new RimVisionTraversalContext(pawn, control.Position, direction);

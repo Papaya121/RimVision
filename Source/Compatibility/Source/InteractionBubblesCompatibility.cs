@@ -1,10 +1,10 @@
 using System;
 using HarmonyLib;
-using Recovery.Rim3D;
+using RimVision;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.Compatibility
+namespace RimVision.Compatibility
 {
     internal static class InteractionBubblesCompatibility
     {
@@ -61,7 +61,7 @@ namespace Recovery.Rim3D.Compatibility
 
         private static bool CanDraw()
         {
-            var window = Rim3DPreview.Instance?.ActiveWindow;
+            var window = RimVisionPreview.Instance?.ActiveWindow;
             return _view != null || window?.IsOpen != true || window.View == null;
         }
 
@@ -69,7 +69,7 @@ namespace Recovery.Rim3D.Compatibility
         {
             if (_drawFailed || _draw == null || Event.current == null ||
                 (Event.current.type != EventType.Repaint && Event.current.type != EventType.Layout)) return;
-            var window = Rim3DPreview.Instance?.ActiveWindow;
+            var window = RimVisionPreview.Instance?.ActiveWindow;
             if (window?.IsOpen != true || window.View != __instance || window.Map != Find.CurrentMap) return;
             var previousColor = GUI.color;
             var previousFont = Text.Font;

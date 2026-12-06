@@ -1,0 +1,23 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "Recovery.Rim3D/2026.1205.1201.56634": {
+        "runtime": {
+          "Recovery.Rim3D.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Recovery.Rim3D/2026.1205.1201.56634": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

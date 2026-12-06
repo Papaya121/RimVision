@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using RimWorld;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     // Weapon-owned simulation data: changing hands or loading a save does not reset heat.
     public sealed class FPVWeaponFireState : IExposable

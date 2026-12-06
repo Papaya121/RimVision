@@ -1,6 +1,6 @@
 using System;
-using Recovery.Rim3D;
-using Recovery.Rim3D.API;
+using RimVision;
+using RimVision.API;
 using UnityEngine;
 using Verse;
 using Verse.AI;

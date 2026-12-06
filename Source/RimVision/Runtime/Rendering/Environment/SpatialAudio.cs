@@ -4,7 +4,7 @@ using UnityEngine;
 using Verse;
 using Verse.Sound;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -15,7 +15,7 @@ namespace Recovery.Rim3D
         void UpdateAudioListener(Vector3 mapPosition, Quaternion rotation)
         {
             if (_viewCamera.HasFrame && _viewCamera.Frame.OverrideListener)
-                _audioListener.Update(_viewCamera.Frame.ListenerPose.Position, _viewCamera.Frame.ListenerPose.Rotation.normalized, root.transform);
+                _audioListener.Update(_viewCamera.Frame.ListenerPose.Position, _viewCamera.Frame.ListenerPose.NormalizedRotation, root.transform);
             else _audioListener.Update(MortarAiming ? AudioMapPosition : mapPosition,
                 MortarAiming ? Quaternion.Euler(0, rotation.eulerAngles.y, 0) : rotation, root.transform);
         }
@@ -72,7 +72,7 @@ namespace Recovery.Rim3D
     {
         static bool Prefix(Sustainer __instance, GameObject ___worldRootObject, ref float __result)
         {
-            var window = Rim3DPreview.Instance?.ActiveWindow;
+            var window = RimVisionPreview.Instance?.ActiveWindow;
             var view = window?.View;
             if (view?.HasAudioListener != true || window.Map != Find.CurrentMap ||
                 __instance.info.IsOnCamera || ___worldRootObject == null) return true;
@@ -90,7 +90,7 @@ namespace Recovery.Rim3D
             // Native sustained on-camera sources are attached to the 2D camera
             // with spatialBlend = 1. Keep them audible from the relocated listener.
             if (__instance is SampleSustainer && __instance.subDef.onCamera && __instance.source != null)
-                __instance.source.spatialBlend = Rim3DPreview.Instance?.ActiveWindow?.View?.HasAudioListener == true ? 0 : 1;
+                __instance.source.spatialBlend = RimVisionPreview.Instance?.ActiveWindow?.View?.HasAudioListener == true ? 0 : 1;
         }
     }
 }

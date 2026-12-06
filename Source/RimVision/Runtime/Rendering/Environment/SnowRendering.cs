@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -45,13 +45,13 @@ namespace Recovery.Rim3D
 
         internal void SetShaderGlobals()
         {
-            Shader.SetGlobalTexture(_snowDepthId, Rim3DSettings.Current.EffectsEnabled(Rim3DSettings.Current.GroundSnow) && _snowDepthMap != null ? _snowDepthMap : Texture2D.blackTexture);
+            Shader.SetGlobalTexture(_snowDepthId, RimVisionSettings.Current.EffectsEnabled(RimVisionSettings.Current.GroundSnow) && _snowDepthMap != null ? _snowDepthMap : Texture2D.blackTexture);
             Shader.SetGlobalTexture(_snowTextureId, _snowSurfaceTexture != null ? _snowSurfaceTexture : Texture2D.whiteTexture);
         }
 
         internal void Update(Map map, int chunkSize)
         {
-            if (!Rim3DSettings.Current.EffectsEnabled(Rim3DSettings.Current.GroundSnow)) return;
+            if (!RimVisionSettings.Current.EffectsEnabled(RimVisionSettings.Current.GroundSnow)) return;
             if (_snowDepthMap == null)
             {
                 _snowDepthMap = new Texture2D(map.Size.x, map.Size.z, TextureFormat.RGBA32, false, true)

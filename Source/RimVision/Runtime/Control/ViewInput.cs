@@ -1,7 +1,7 @@
 ﻿using System;
 using UnityEngine;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -61,14 +61,14 @@ namespace Recovery.Rim3D
 
             static float LookSensitivity(MapView view)
             {
-                var settings = Rim3DSettings.Current;
+                var settings = RimVisionSettings.Current;
                 float zoomFactor = view.FirstPerson && view.camera != null
                     ? Mathf.Clamp01(Mathf.Tan(view.camera.fieldOfView * .5f * Mathf.Deg2Rad) /
                         Mathf.Tan(settings.FieldOfView * .5f * Mathf.Deg2Rad)) : 1;
                 return settings.MouseSensitivity * zoomFactor * (view._viewCamera.HasFrame ? view._viewCamera.Frame.LookSensitivity : 1);
             }
 
-            static float LookVertical(MapView view) => LookSensitivity(view) * (Rim3DSettings.Current.InvertMouseY ? -1 : 1);
+            static float LookVertical(MapView view) => LookSensitivity(view) * (RimVisionSettings.Current.InvertMouseY ? -1 : 1);
 
             internal void UpdateLook(MapView view, bool typing)
             {

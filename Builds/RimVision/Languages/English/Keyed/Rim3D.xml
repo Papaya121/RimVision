@@ -243,6 +243,7 @@
   <Rim3D_RequiresMechanitor>This recipe requires a mechanitor</Rim3D_RequiresMechanitor>
   <Rim3D_Roof>Roof</Rim3D_Roof>
   <Rim3D_RemoveRoof>Remove roof</Rim3D_RemoveRoof>
+  <Rim3D_MakeWallWindow>Make window</Rim3D_MakeWallWindow>
   <Rim3D_RoofBuilt>Roof built</Rim3D_RoofBuilt>
   <Rim3D_RoofPlantBlocked>A plant is blocking the roof</Rim3D_RoofPlantBlocked>
   <Rim3D_SkillDisabled>\nAutomatic work using this skill is unavailable</Rim3D_SkillDisabled>
@@ -359,6 +360,10 @@
   <Rim3D_SettingFireEffects>Flame effects</Rim3D_SettingFireEffects>
   <Rim3D_SettingGroundShadows>Projected ground shadows</Rim3D_SettingGroundShadows>
   <Rim3D_SettingAmbientOcclusion>Ambient occlusion</Rim3D_SettingAmbientOcclusion>
+  <Rim3D_SettingShadowDrawDistance>Object shadow distance: {0} cells</Rim3D_SettingShadowDrawDistance>
+  <Rim3D_SettingAmbientOcclusionDistance>Ambient occlusion distance: {0} cells</Rim3D_SettingAmbientOcclusionDistance>
+  <Rim3D_SettingLightingDrawDistanceHint>Limits object shadows and ambient occlusion in perspective views. Set to 0 for unlimited range.</Rim3D_SettingLightingDrawDistanceHint>
+  <Rim3D_SettingFullResolutionAmbientOcclusion>Full-resolution AO depth</Rim3D_SettingFullResolutionAmbientOcclusion>
   <Rim3D_SettingAmbientOcclusionIntensity>Ambient occlusion intensity: {0}%</Rim3D_SettingAmbientOcclusionIntensity>
   <Rim3D_SettingNightBrightness>Night brightness: {0}%</Rim3D_SettingNightBrightness>
   <Rim3D_SettingNightBrightnessHint>100% keeps the original darkness. Higher values brighten the 3D view at night without changing daytime lighting or gameplay.</Rim3D_SettingNightBrightnessHint>
@@ -388,7 +393,7 @@
   <Rim3D_SettingCrosshair>Show crosshair</Rim3D_SettingCrosshair>
   <Rim3D_SettingCombatFeedback>Show shot and hit indicators</Rim3D_SettingCombatFeedback>
   <Rim3D_SettingHeartbeat>Heartbeat sound</Rim3D_SettingHeartbeat>
-  <Rim3D_SettingAntiAliasing>Anti-aliasing (2x MSAA)</Rim3D_SettingAntiAliasing>
+  <Rim3D_SettingAntiAliasing>Anti-aliasing</Rim3D_SettingAntiAliasing>
   <Rim3D_SettingSimpleWater>Simple water</Rim3D_SettingSimpleWater>
   <Rim3D_SettingPlantWind>Vegetation wind animation</Rim3D_SettingPlantWind>
   <Rim3D_SettingPlantWindHint>Grass, bushes and trees sway with wind strength and weather. Disable to reduce GPU load.</Rim3D_SettingPlantWindHint>
@@ -402,8 +407,11 @@
   <Rim3D_SettingInvertMouseY>Invert vertical mouse movement</Rim3D_SettingInvertMouseY>
   <Rim3D_SettingRenderScale>3D render scale: {0}%</Rim3D_SettingRenderScale>
   <Rim3D_SettingViewDistance>View distance: {0} cells</Rim3D_SettingViewDistance>
+  <Rim3D_SettingGrassDrawDistance>Wild grass draw distance: {0} cells</Rim3D_SettingGrassDrawDistance>
+  <Rim3D_SettingGroundItemDrawDistance>Ground item draw distance: {0} cells</Rim3D_SettingGroundItemDrawDistance>
+  <Rim3D_SettingDetailDrawDistanceHint>Meshes and shadows are hidden in groups based on the nearest point of each group to the camera. Set to 0 for no separate limit. Changes apply immediately in perspective views.</Rim3D_SettingDetailDrawDistanceHint>
   <Rim3D_SettingViewDistanceUnlimited>View distance: unlimited</Rim3D_SettingViewDistanceUnlimited>
-  <Rim3D_SettingViewDistanceHint>Limits 3D rendering distance, including neighboring maps. Lower values reduce distant rendering. Overview adds the camera's distance from the focus. Mortar aiming and orthographic cameras retain their full view. The leftmost position keeps the original map-based distance. Applies immediately; pawn simulation is unchanged.</Rim3D_SettingViewDistanceHint>
+  <Rim3D_SettingViewDistanceHint>Limits 3D rendering distance, including neighboring maps. In perspective 3D views, simplified mountain peaks can remain visible past this distance. Boundary fog follows the setting, and dense weather fog can shorten the visible range. Overview adds the camera's distance from the focus. Mortar aiming and orthographic cameras retain their full view. The leftmost position keeps the original map-based distance. Applies immediately; pawn simulation is unchanged.</Rim3D_SettingViewDistanceHint>
   <Rim3D_SettingMaxPawnTextureResolution>Maximum pawn and animal capture resolution: {0} px</Rim3D_SettingMaxPawnTextureResolution>
   <Rim3D_SettingMaxPawnTextureResolutionHint>Resolution follows body, clothing and other source textures. This limit caps the longest side of the capture; higher values use more video memory. Applies immediately.</Rim3D_SettingMaxPawnTextureResolutionHint>
   <Rim3D_SettingFieldOfView>First-person field of view: {0}°</Rim3D_SettingFieldOfView>
@@ -501,6 +509,10 @@
   <Rim3D_SettingModelLods>Automatic model LOD</Rim3D_SettingModelLods>
   <Rim3D_SettingDistantModelCards>2D models at long distance</Rim3D_SettingDistantModelCards>
   <Rim3D_SettingModelLodDistance>Model LOD distance: {0} cells</Rim3D_SettingModelLodDistance>
+  <Rim3D_SettingFixedTreeCards>Use 2D trees at all distances</Rim3D_SettingFixedTreeCards>
+  <Rim3D_SettingFixedTreeCardsHint>Builds only tree cards for trees with optional models. Tree appearance stays the same as the camera moves.</Rim3D_SettingFixedTreeCardsHint>
+  <Rim3D_SettingTreeCardDistance>Tree card distance: {0} cells</Rim3D_SettingTreeCardDistance>
+  <Rim3D_SettingTreeCardDistanceHint>Set to 0 to keep trees in 3D at every distance. When enabled, tree groups switch at most once per frame.</Rim3D_SettingTreeCardDistanceHint>
   <Rim3D_SettingModelCardDistance>2D model distance: {0} cells</Rim3D_SettingModelCardDistance>
   <Rim3D_SettingModelLodsHint>XML models use LODs generated during mod build. Distant models use game textures. Changes apply gradually by chunk. Held models and animated structures keep their original detail.</Rim3D_SettingModelLodsHint>
   <Rim3D_BindingsTitle>Key bindings</Rim3D_BindingsTitle>

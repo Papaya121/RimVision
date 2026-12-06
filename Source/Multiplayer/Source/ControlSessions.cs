@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using HarmonyLib;
-using Recovery.Rim3D;
-using Recovery.Rim3D.API;
+using RimVision;
+using RimVision.API;
 using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D.Multiplayer
+namespace RimVision.Multiplayer
 {
     public sealed class ControlSession : IExposable
     {
@@ -193,25 +193,25 @@ namespace Recovery.Rim3D.Multiplayer
         public override void MapComponentTick()
         {
             if (sessions.Count == 0) return;
-            using (Rim3DMultiplayer.EnterSimulation())
+            using (RimVisionMultiplayer.EnterSimulation())
             {
                 int tick = Verse.Find.TickManager.TicksGame;
                 for (int i = sessions.Count - 1; i >= 0; i--)
                 {
                     var session = sessions[i];
                     var pawn = session?.Controller?.Pawn;
-                    bool switchFaction = Rim3DMultiplayer.Active && pawn?.Faction?.IsPlayer == true && pawn.Faction != RimWorld.Faction.OfPlayer;
+                    bool switchFaction = RimVisionMultiplayer.Active && pawn?.Faction?.IsPlayer == true && pawn.Faction != RimWorld.Faction.OfPlayer;
                     if (switchFaction) Adapter.PushFaction(map, pawn.Faction);
                     try
                     {
-                        if (Rim3DMultiplayer.Active && RimVisionControl.MapFor(pawn) != null && RimVisionControl.MapFor(pawn) != map && tick < session.LeaseUntil)
+                        if (RimVisionMultiplayer.Active && RimVisionControl.MapFor(pawn) != null && RimVisionControl.MapFor(pawn) != map && tick < session.LeaseUntil)
                         {
                             TransferPawn(pawn);
                             continue;
                         }
-                        if (Rim3DMultiplayer.Active && pawn != null && RimVisionControl.MapFor(pawn) == null && !pawn.Dead && tick < session.LeaseUntil)
+                        if (RimVisionMultiplayer.Active && pawn != null && RimVisionControl.MapFor(pawn) == null && !pawn.Dead && tick < session.LeaseUntil)
                         { session.View.CancelNativeCombatInput(); continue; }
-                        if (session?.Controller == null || !Rim3DMultiplayer.Active || !session.Controller.Observing || RimVisionControl.MapFor(session.Controller.Pawn) != map || tick >= session.LeaseUntil)
+                        if (session?.Controller == null || !RimVisionMultiplayer.Active || !session.Controller.Observing || RimVisionControl.MapFor(session.Controller.Pawn) != map || tick >= session.LeaseUntil)
                         { Remove(i); continue; }
                         bool fresh = tick < session.InputUntil;
                         if (session.Controller.InputBlocked) session.View.CancelSimulationConstruction();
@@ -246,8 +246,8 @@ namespace Recovery.Rim3D.Multiplayer
     {
         static void Postfix(Pawn __instance, bool respawningAfterLoad)
         {
-            if (respawningAfterLoad || !Rim3DMultiplayer.Active || !__instance.Spawned) return;
-            using (Rim3DMultiplayer.EnterSimulation())
+            if (respawningAfterLoad || !RimVisionMultiplayer.Active || !__instance.Spawned) return;
+            using (RimVisionMultiplayer.EnterSimulation())
                 foreach (var source in Current.Game.Maps)
                     if (source != __instance.Map) source.GetComponent<ControlSessions>().TransferPawn(__instance);
         }

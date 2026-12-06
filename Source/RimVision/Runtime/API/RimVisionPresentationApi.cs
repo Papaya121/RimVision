@@ -3,13 +3,23 @@ using System.Runtime.CompilerServices;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public struct RimVisionPose
     {
         public Vector3 Position { get; set; }
         public Quaternion Rotation { get; set; }
         public RimVisionPose(Vector3 position, Quaternion rotation) { Position = position; Rotation = rotation; }
+        internal Quaternion NormalizedRotation
+        {
+            get
+            {
+                var q = Rotation;
+                float magnitude = Mathf.Sqrt(Quaternion.Dot(q, q));
+                return magnitude < Mathf.Epsilon ? Quaternion.identity :
+                    new Quaternion(q.x / magnitude, q.y / magnitude, q.z / magnitude, q.w / magnitude);
+            }
+        }
         internal bool Valid => RimVisionControl.Finite(Position) && RimVisionControl.Finite(Rotation.x) &&
             RimVisionControl.Finite(Rotation.y) && RimVisionControl.Finite(Rotation.z) && RimVisionControl.Finite(Rotation.w) &&
             RimVisionControl.Finite(Quaternion.Dot(Rotation, Rotation)) && Quaternion.Dot(Rotation, Rotation) > .0001f;
@@ -47,8 +57,8 @@ namespace Recovery.Rim3D.API
         public static float TickFraction(Map map)
         {
             if (map == null || Current.Game == null || !Current.Game.Maps.Contains(map)) return 0;
-            int tick = Rim3DMultiplayer.Active && Rim3DMultiplayer.MapTicks != null
-                ? Rim3DMultiplayer.MapTicks(map) : Find.TickManager.TicksGame;
+            int tick = RimVisionMultiplayer.Active && RimVisionMultiplayer.MapTicks != null
+                ? RimVisionMultiplayer.MapTicks(map) : Find.TickManager.TicksGame;
             var sample = TickSamples.GetOrCreateValue(map);
             float now = UnityEngine.Time.unscaledTime;
             if (sample.Tick != tick)
@@ -57,7 +67,7 @@ namespace Recovery.Rim3D.API
                 sample.Time = now;
                 sample.Fraction = 0;
             }
-            float rate = Rim3DMultiplayer.Active ? Rim3DMultiplayer.MinigameTickRate?.Invoke(map) ?? 0 :
+            float rate = RimVisionMultiplayer.Active ? RimVisionMultiplayer.MinigameTickRate?.Invoke(map) ?? 0 :
                 Find.TickManager.Paused ? 0 : Find.TickManager.TickRateMultiplier;
             if (rate > 0) sample.Fraction = Mathf.Clamp01(sample.Fraction + Mathf.Max(0, now - sample.Time) * 60 * rate);
             sample.Time = now;
@@ -100,7 +110,7 @@ namespace Recovery.Rim3D.API
             var pose = new RimVisionPose(position, rotation);
             ApplyPose(Providers, pawn, camera, ref pose, true);
             ApplyPose(Modifiers, pawn, camera, ref pose, false);
-            position = pose.Position; rotation = pose.Rotation.normalized;
+            position = pose.Position; rotation = pose.NormalizedRotation;
         }
 
         static void ApplyPose(ApiRegistry<RimVisionPresentationProvider> registry, Pawn pawn, bool camera, ref RimVisionPose pose, bool first)

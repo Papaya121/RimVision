@@ -1,7 +1,7 @@
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     sealed class HorseshoesMinigame : ActivityMinigame
     {
@@ -67,7 +67,7 @@ namespace Recovery.Rim3D
             {
                 float a = (angle + 45 + i * 270f / segments) * Mathf.Deg2Rad;
                 float b = (angle + 45 + (i + 1) * 270f / segments) * Mathf.Deg2Rad;
-                Stroke(center + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 8,
+                Widgets.DrawLine(center + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 8,
                     center + new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * 8, new Color(.86f, .88f, .81f), 3);
             }
         }
@@ -80,7 +80,7 @@ namespace Recovery.Rim3D
             for (int i = 0; i < 24; i++)
             {
                 float a = i * Mathf.PI / 12, b = (i + 1) * Mathf.PI / 12;
-                Stroke(pin + new Vector2(Mathf.Cos(a) * ground.width * .085f, Mathf.Sin(a) * ground.height * .085f / .65f),
+                Widgets.DrawLine(pin + new Vector2(Mathf.Cos(a) * ground.width * .085f, Mathf.Sin(a) * ground.height * .085f / .65f),
                     pin + new Vector2(Mathf.Cos(b) * ground.width * .085f, Mathf.Sin(b) * ground.height * .085f / .65f), Accent, 1);
             }
             Widgets.DrawBoxSolid(new Rect(pin.x - 2, pin.y - 13, 4, 20), new Color(.7f, .74f, .71f));
@@ -99,7 +99,7 @@ namespace Recovery.Rim3D
             else
             {
                 float aim = _stage == 0 ? Mathf.PingPong(_aimPhase, 1) * 2 - 1 : _aim;
-                Stroke(Point(ground, new Vector2(.5f, .95f)), Point(ground, new Vector2(.5f + aim * .32f, .3f)),
+                Widgets.DrawLine(Point(ground, new Vector2(.5f, .95f)), Point(ground, new Vector2(.5f + aim * .32f, .3f)),
                     new Color(.5f, .65f, .48f), 2);
                 DrawHorseshoe(Point(ground, new Vector2(.5f, .95f)), 0);
             }

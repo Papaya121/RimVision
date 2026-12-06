@@ -7,7 +7,7 @@ using Verse;
 using Verse.AI;
 using Verse.Sound;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -153,15 +153,15 @@ namespace Recovery.Rim3D
                 return WorkMinigameKind.Smoothing;
             if (typeof(JobDriver_RemoveBuilding).IsAssignableFrom(driver) || typeof(JobDriver_RemoveFloor).IsAssignableFrom(driver))
                 return WorkMinigameKind.Dismantling;
-            if (typeof(JobDriver_TendPatient).IsAssignableFrom(driver) || typeof(JobDriver_Rim3DTend).IsAssignableFrom(driver))
+            if (typeof(JobDriver_TendPatient).IsAssignableFrom(driver) || typeof(JobDriver_RimVisionTend).IsAssignableFrom(driver))
                 return WorkMinigameKind.Bandaging;
             return WorkMinigameKind.Snake;
         }
 
         public static float ClampRewardMultiplier(float value) => float.IsNaN(value) || float.IsInfinity(value) ? 1 : Mathf.Clamp(value, 0, 5);
 
-        internal static float RewardMultiplier(WorkMinigameKind kind) => ClampRewardMultiplier(Rim3DMultiplayer.Active
-            ? Rim3DMultiplayer.MinigameRewardMultiplier?.Invoke(kind) ?? 1 : Rim3DSettings.Current.MinigameRewardMultiplier(kind));
+        internal static float RewardMultiplier(WorkMinigameKind kind) => ClampRewardMultiplier(RimVisionMultiplayer.Active
+            ? RimVisionMultiplayer.MinigameRewardMultiplier?.Invoke(kind) ?? 1 : RimVisionSettings.Current.MinigameRewardMultiplier(kind));
         internal static bool TryDuration(Pawn pawn, out float ticks)
         {
             ticks = 0;
@@ -357,15 +357,15 @@ namespace Recovery.Rim3D
 
         public void Apply(PawnControl control, int jobId, int toilIndex, int milestone)
         {
-            if (Rim3DMultiplayer.LocalInput || control?.Active != true || !control.IsActing) return;
-            bool allowed = Rim3DMultiplayer.Active ? Rim3DMultiplayer.MinigameRewardsAllowed?.Invoke() == true :
-                Rim3DSettings.Current.MinigameWorkBonus;
+            if (RimVisionMultiplayer.LocalInput || control?.Active != true || !control.IsActing) return;
+            bool allowed = RimVisionMultiplayer.Active ? RimVisionMultiplayer.MinigameRewardsAllowed?.Invoke() == true :
+                RimVisionSettings.Current.MinigameWorkBonus;
             var pawn = control.Pawn;
             var driver = pawn?.jobs?.curDriver;
             if (!allowed || pawn == null || pawn.Dead || pawn.Downed || pawn.Drafted || pawn.pather.Moving ||
                 pawn.CurJob?.loadID != jobId || driver == null || driver.CurToilIndex != toilIndex ||
                 control.WaitingForManualApproach) return;
-            bool paused = Rim3DMultiplayer.Active ? (Rim3DMultiplayer.MinigameTickRate?.Invoke(pawn.Map) ?? 0) <= 0 :
+            bool paused = RimVisionMultiplayer.Active ? (RimVisionMultiplayer.MinigameTickRate?.Invoke(pawn.Map) ?? 0) <= 0 :
                 Find.TickManager.Paused;
             if (paused) return;
             if (milestone <= Completed(pawn, jobId)) return;
@@ -523,7 +523,7 @@ namespace Recovery.Rim3D
             {
                 int total = Mathf.Max(toil.defaultDuration, driver.ticksLeftThisToil + driver.debugTicksSpentThisToil);
                 int ticks = Mathf.CeilToInt(total * fraction);
-                if (driver is JobDriver_TendPatient || driver is JobDriver_Rim3DTend)
+                if (driver is JobDriver_TendPatient || driver is JobDriver_RimVisionTend)
                     ticks = Mathf.Min(ticks, Mathf.CeilToInt(WorkMinigames.ActivityTicksPerReward * multiplier));
                 driver.ticksLeftThisToil = Mathf.Max(1, driver.ticksLeftThisToil - ticks);
                 return true;
@@ -573,7 +573,7 @@ namespace Recovery.Rim3D
         internal void Update(PawnControl control, bool firstPerson, bool canOpen, IEnumerable<MoteProgressBar> motes, Zone_Growing sowingZone)
         {
             var pawn = control.Pawn;
-            if (!firstPerson || !Rim3DSettings.Current.Minigames || !control.Active ||
+            if (!firstPerson || !RimVisionSettings.Current.Minigames || !control.Active ||
                 control.InputBlocked || pawn?.jobs?.curDriver == null)
             { Dispose(); return; }
             if (!control.IsActing)
@@ -584,8 +584,8 @@ namespace Recovery.Rim3D
             }
             var job = pawn.CurJob;
             var kind = WorkMinigames.Kind(job.def, job.targetA.Thing, job.bill is Bill_Medical);
-            if (!Rim3DSettings.Current.MinigameEnabled(kind)) { Dispose(); return; }
-            bool rewardEnabled = Rim3DSettings.Current.MinigameWorkBonusEnabled && WorkMinigames.RewardMultiplier(kind) > 0;
+            if (!RimVisionSettings.Current.MinigameEnabled(kind)) { Dispose(); return; }
+            bool rewardEnabled = RimVisionSettings.Current.MinigameWorkBonusEnabled && WorkMinigames.RewardMultiplier(kind) > 0;
             if (job.def != JobDefOf.Sow) sowingZone = null;
             int toilIndex = pawn.jobs.curDriver.CurToilIndex;
             if (_control != control || _job != job || _sowingZone != sowingZone)
@@ -622,7 +622,7 @@ namespace Recovery.Rim3D
                 _estimate.Reset();
             }
             bool moving = control.WaitingForManualApproach || pawn.pather.Moving;
-            float rate = Rim3DMultiplayer.Active ? Rim3DMultiplayer.MinigameTickRate?.Invoke(pawn.Map) ?? 0 :
+            float rate = RimVisionMultiplayer.Active ? RimVisionMultiplayer.MinigameTickRate?.Invoke(pawn.Map) ?? 0 :
                 Find.TickManager.TickRateMultiplier;
             if (!moving && _initialRate <= 0 && rate > 0) _initialRate = rate;
             if (_game == null && !_evaluated && !moving && rate > 0 && workTick >= _nextEstimateTick)
@@ -640,7 +640,7 @@ namespace Recovery.Rim3D
                     }
                 }
             }
-            if (Rim3DSettings.Current.HideInterface && Open) _window.Close(false);
+            if (RimVisionSettings.Current.HideInterface && Open) _window.Close(false);
             if (_game != null && _window == null && !moving && canOpen) Show();
             bool paused = moving || rate <= 0 || !Application.isFocused || Find.WindowStack.WindowsForcePause ||
                 Open && !InputFocused;
@@ -671,8 +671,8 @@ namespace Recovery.Rim3D
             if (paused || _pendingRewards.Count == 0 || Time.unscaledTime < _nextRewardSend) return;
             int milestone = _pendingRewards.Peek();
             _nextRewardSend = Time.unscaledTime + 1;
-            if (Rim3DMultiplayer.Active)
-                Rim3DMultiplayer.MinigameReward?.Invoke(control, job.loadID, toilIndex, milestone);
+            if (RimVisionMultiplayer.Active)
+                RimVisionMultiplayer.MinigameReward?.Invoke(control, job.loadID, toilIndex, milestone);
             else rewards.Apply(control, job.loadID, toilIndex, milestone);
         }
 
@@ -684,7 +684,7 @@ namespace Recovery.Rim3D
 
         void Show()
         {
-            if (_game == null || Open || Rim3DSettings.Current.HideInterface) return;
+            if (_game == null || Open || RimVisionSettings.Current.HideInterface) return;
             _window = new MinigameWindow(this);
             Find.WindowStack.Add(_window);
         }
@@ -732,7 +732,7 @@ namespace Recovery.Rim3D
                     Widgets.Label(new Rect(0, 32, rect.width, 28), _session._game.ScoreLabel(_session._points));
                     var job = _session._job;
                     float multiplier = WorkMinigames.RewardMultiplier(WorkMinigames.Kind(job.def, job.targetA.Thing, job.bill is Bill_Medical));
-                    Widgets.Label(new Rect(0, 60, rect.width, 28), Rim3DSettings.Current.MinigameWorkBonusEnabled && multiplier > 0
+                    Widgets.Label(new Rect(0, 60, rect.width, 28), RimVisionSettings.Current.MinigameWorkBonusEnabled && multiplier > 0
                         ? "Rim3D_MinigameRewardScale".Translate(multiplier.ToString("0.00"))
                         : "Rim3D_MinigameExperienceOff".Translate());
                     _session._game.Draw(new Rect(0, 96, rect.width, rect.height - 96));
@@ -883,18 +883,6 @@ namespace Recovery.Rim3D
             _rockTexture.Apply(false, true);
         }
 
-        static void DrawStroke(Vector2 start, Vector2 end, Color color, float width)
-        {
-            var matrix = GUI.matrix;
-            try
-            {
-                var delta = end - start;
-                GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, start);
-                Widgets.DrawBoxSolid(new Rect(start.x, start.y - width * .5f, delta.magnitude, width), color);
-            }
-            finally { GUI.matrix = matrix; }
-        }
-
         void DrawRock(Rect board)
         {
             if (_rockTexture == null) CreateRockTexture();
@@ -907,8 +895,8 @@ namespace Recovery.Rim3D
                     float angle = branch * 2.1f + hit * .9f;
                     var bend = focus + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (15 + hit * 10);
                     var end = bend + new Vector2(Mathf.Cos(angle + .6f), Mathf.Sin(angle + .6f)) * 17;
-                    DrawStroke(focus, bend, new Color(.025f, .03f, .04f), 3);
-                    DrawStroke(bend, end, new Color(.025f, .03f, .04f), 2);
+                    Widgets.DrawLine(focus, bend, new Color(.025f, .03f, .04f), 3);
+                    Widgets.DrawLine(bend, end, new Color(.025f, .03f, .04f), 2);
                 }
             float pulse = 14f + Mathf.Sin(_phase * Mathf.PI * 2) * 2f;
             for (int i = 0; i < 4; i++)
@@ -916,18 +904,18 @@ namespace Recovery.Rim3D
                 float a = i * Mathf.PI * .5f;
                 var start = focus + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * pulse;
                 var end = focus + new Vector2(Mathf.Cos(a + Mathf.PI * .5f), Mathf.Sin(a + Mathf.PI * .5f)) * pulse;
-                DrawStroke(start, end, gold, 1.5f);
+                Widgets.DrawLine(start, end, gold, 1.5f);
             }
             var impact = _cooldown > 0 && _feedbackTime > 0 ?
                 new Vector2(board.x + _impact.x * board.width, board.y + _impact.y * board.height) : focus;
             float recoil = _feedbackTime > 0 ? _cooldown / .35f : 0;
             var head = impact + new Vector2(26, -24) * recoil;
-            DrawStroke(head + new Vector2(2, 3), head + new Vector2(39, 57), new Color(.03f, .035f, .04f), 9);
-            DrawStroke(head, head + new Vector2(36, 54), new Color(.5f, .32f, .17f), 6);
-            DrawStroke(head + new Vector2(2, 4), head + new Vector2(32, 49), new Color(.72f, .5f, .28f), 2);
-            DrawStroke(head + new Vector2(-19, 7), head + new Vector2(20, -8), new Color(.64f, .7f, .75f), 7);
-            DrawStroke(head + new Vector2(-19, 4), head + new Vector2(18, -10), new Color(.88f, .91f, .93f), 2);
-            DrawStroke(head + new Vector2(20, -8), head + new Vector2(25, 1), new Color(.64f, .7f, .75f), 4);
+            Widgets.DrawLine(head + new Vector2(2, 3), head + new Vector2(39, 57), new Color(.03f, .035f, .04f), 9);
+            Widgets.DrawLine(head, head + new Vector2(36, 54), new Color(.5f, .32f, .17f), 6);
+            Widgets.DrawLine(head + new Vector2(2, 4), head + new Vector2(32, 49), new Color(.72f, .5f, .28f), 2);
+            Widgets.DrawLine(head + new Vector2(-19, 7), head + new Vector2(20, -8), new Color(.64f, .7f, .75f), 7);
+            Widgets.DrawLine(head + new Vector2(-19, 4), head + new Vector2(18, -10), new Color(.88f, .91f, .93f), 2);
+            Widgets.DrawLine(head + new Vector2(20, -8), head + new Vector2(25, 1), new Color(.64f, .7f, .75f), 4);
             if (recoil > 0)
                 for (int i = 0; i < 8; i++)
                 {
@@ -1022,7 +1010,7 @@ namespace Recovery.Rim3D
         {
             _body.Clear();
             _body.Add(new Vector2Int(5, 8)); _body.Add(new Vector2Int(4, 8)); _body.Add(new Vector2Int(3, 8));
-            _direction = _nextDirection = Vector2Int.right;
+            _direction = _nextDirection = new Vector2Int(1, 0);
             _lost = _won = false; _score = 0;
             _nextStep = Time.unscaledTime + .5f;
             PlaceApple();
@@ -1045,10 +1033,10 @@ namespace Recovery.Rim3D
         {
             if (paused) { _nextStep = Time.unscaledTime + .18f; return; }
             if (_lost || _won) return;
-            if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) Turn(Vector2Int.down);
-            else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) Turn(Vector2Int.up);
-            else if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) Turn(Vector2Int.left);
-            else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) Turn(Vector2Int.right);
+            if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) Turn(new Vector2Int(0, -1));
+            else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) Turn(new Vector2Int(0, 1));
+            else if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) Turn(new Vector2Int(-1, 0));
+            else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) Turn(new Vector2Int(1, 0));
             if (Time.unscaledTime < _nextStep) return;
             _nextStep = Time.unscaledTime + .18f;
             _direction = _nextDirection;

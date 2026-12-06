@@ -5,7 +5,7 @@ using UnityEngine;
 using Verse;
 using Verse.Sound;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     // First-person shells must not drop to the native offscreen 15-tick rate.
     // All impact, fuse and explosion behavior remains in Projectile_Explosive.
@@ -102,7 +102,7 @@ namespace Recovery.Rim3D
                 }
                 var center = thing.TrueCenter();
                 if (DeterministicFlight && thing is Pawn positionPawn)
-                    center = Rim3DMultiplayer.GetPosition?.Invoke(positionPawn) ?? positionPawn.Position.ToVector3Shifted();
+                    center = RimVisionMultiplayer.GetPosition?.Invoke(positionPawn) ?? positionPawn.Position.ToVector3Shifted();
                 var size = thing.RotatedSize;
                 float height = thing is Pawn pawn ? (pawn.GetPosture() != PawnPosture.Standing || pawn.Downed ? .35f :
                     CollisionHeight(pawn)) :
@@ -186,7 +186,7 @@ namespace Recovery.Rim3D
             ? pawn == AimPawn && ValidAimHeight(AimPawnHeight) ? AimPawnHeight : 1.6f * MapView.PawnScaleForBullets
             : PawnHeight?.Invoke(pawn) ?? 1.6f * MapView.PawnScaleForBullets;
 
-        float CrouchOffset(Pawn pawn) => DeterministicFlight && Rim3DMultiplayer.Active &&
+        float CrouchOffset(Pawn pawn) => DeterministicFlight && RimVisionMultiplayer.Active &&
             PawnControl.ForPawn(pawn)?.IsCrouching == true ? -PawnControl.CrouchDepth : 0;
 
         float CollisionHeight(Pawn pawn) => Mathf.Max(.1f, ImpactHeight(pawn) + CrouchOffset(pawn));
@@ -269,7 +269,7 @@ namespace Recovery.Rim3D
 
         void SendManualFireControl(bool held, int mode) => _combatActions.SendManualFireControl(held, mode);
 
-        void ReceiveManualFireControl(Rim3DCommand command) => _combatActions.ReceiveManualFireControl(command);
+        void ReceiveManualFireControl(RimVisionCommand command) => _combatActions.ReceiveManualFireControl(command);
 
         public void CancelSynchronizedManualFire() => _combatActions.CancelSynchronizedManualFire();
 
@@ -330,8 +330,8 @@ namespace Recovery.Rim3D
                 var verb = weapon?.TryGetComp<CompEquippable>()?.PrimaryVerb as Verb_LaunchProjectile;
                 if (_view.ControlledPawn?.Drafted != true || !SupportsRepeatedFire(verb) || _view.constructionMenu || _view.actionMenu || _view.statusMenu) return;
                 var state = _view.FireState(weapon);
-                int tick = Rim3DMultiplayer.Active && Rim3DMultiplayer.MapTicks != null
-                    ? Rim3DMultiplayer.MapTicks(_view.map) : Find.TickManager.TicksGame;
+                int tick = RimVisionMultiplayer.Active && RimVisionMultiplayer.MapTicks != null
+                    ? RimVisionMultiplayer.MapTicks(_view.map) : Find.TickManager.TicksGame;
                 float heat = state == null ? 0 : Mathf.Clamp01((float)state.HeatAt(tick) / state.Capacity);
                 var rect = new Rect(viewport.center.x - 140, viewport.center.y + 112, 280, 22);
                 bool hot = state?.Overheated(tick) == true;
@@ -382,9 +382,9 @@ namespace Recovery.Rim3D
                     _releasedFireAimUntil = Find.TickManager.TicksGame +
                         (verb == null ? 0 : verb.BurstShotCount * Mathf.Max(1, verb.TicksBetweenBurstShots)) + 120;
                 }
-                Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand
+                RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand
                 {
-                    Action = Rim3DAction.FireControl, Count = mode, StartWork = held,
+                    Action = RimVisionAction.FireControl, Count = mode, StartWork = held,
                     Cell = ManualFireTargetCell(), Origin = _view._viewCamera.AimRay.origin, Direction = _view._viewCamera.AimRay.direction,
                     Target = _view.aimedThing as Pawn, AimPawnHeight = _view.aimedThing is Pawn target ? _view.PawnStandingSpriteTop(target) : 0
                 });
@@ -393,7 +393,7 @@ namespace Recovery.Rim3D
                 _nextFireControlTick = Find.TickManager.TicksGame + 6;
             }
 
-            internal void ReceiveManualFireControl(Rim3DCommand command)
+            internal void ReceiveManualFireControl(RimVisionCommand command)
             {
                 if (API.RimVisionCombat.Handles(_view.ControlledPawn, API.RimVisionAttackKind.Ranged))
                 { _view.CancelSynchronizedManualFire(); return; }
@@ -445,7 +445,7 @@ namespace Recovery.Rim3D
                 if (API.RimVisionCombat.Handles(pawn, API.RimVisionAttackKind.Ranged))
                 { _view.CancelSynchronizedManualFire(); return; }
                 if (_view.controller.InputBlocked || pawn?.Drafted != true || _view.controller.IsActing || _view.controller.CombatRecovering ||
-                    _view.controller.IsRunning && !Rim3DSettings.Current.ShootWhileRunningEnabled ||
+                    _view.controller.IsRunning && !RimVisionSettings.Current.ShootWhileRunningEnabled ||
                     pawn.stances.FullBodyBusy || weapon != _synchronizedFireWeapon || tick >= _fireControlUntil)
                 { _view.CancelSynchronizedManualFire(); return; }
                 if (!_synchronizedFireHeld && _synchronizedBurstRemaining <= 0) return;
@@ -482,7 +482,7 @@ namespace Recovery.Rim3D
             internal void ResetManualFireInput()
             {
                 ResetNativeInput();
-                if (Rim3DMultiplayer.LocalInput && (_sentFireHeld || Find.TickManager.TicksGame < _releasedFireAimUntil))
+                if (RimVisionMultiplayer.LocalInput && (_sentFireHeld || Find.TickManager.TicksGame < _releasedFireAimUntil))
                 {
                     _view.SendManualFireControl(false, 0);
                     _releasedFireAimUntil = 0;
@@ -497,7 +497,7 @@ namespace Recovery.Rim3D
                 var pawn = _view.ControlledPawn;
                 var weapon = pawn?.equipment?.Primary;
                 var verb = weapon?.TryGetComp<CompEquippable>()?.PrimaryVerb as Verb_LaunchProjectile;
-                if (verb != null && PawnControl.ForPawn(pawn)?.IsRunning == true && !Rim3DSettings.Current.ShootWhileRunningEnabled)
+                if (verb != null && PawnControl.ForPawn(pawn)?.IsRunning == true && !RimVisionSettings.Current.ShootWhileRunningEnabled)
                 {
                     _view.ResetManualFireInput();
                     return;
@@ -535,7 +535,7 @@ namespace Recovery.Rim3D
                 }
                 if (pressed && !Find.TickManager.Paused) _firePressUntil = Time.unscaledTime + .12f;
                 bool bufferedPress = Time.unscaledTime <= _firePressUntil;
-                if (Rim3DMultiplayer.LocalInput && verb != null)
+                if (RimVisionMultiplayer.LocalInput && verb != null)
                 {
                     int networkMode = RequiresOneUseBurst(verb) ? 1 : repeated ? _view.manualFireMode : 0;
                     bool held = networkMode != 0 && ViewBindings.MouseHeld(0) && !Find.TickManager.Paused;
@@ -605,17 +605,17 @@ namespace Recovery.Rim3D
 
             internal bool FireManualBullet(int mode, bool begin)
             {
-                if (PawnControl.ForPawn(_view.ControlledPawn)?.IsRunning == true && !Rim3DSettings.Current.ShootWhileRunningEnabled) return false;
+                if (PawnControl.ForPawn(_view.ControlledPawn)?.IsRunning == true && !RimVisionSettings.Current.ShootWhileRunningEnabled) return false;
                 var verb = _view.ControlledPawn?.equipment?.Primary?.TryGetComp<CompEquippable>()?.PrimaryVerb as Verb_LaunchProjectile;
                 if (verb != null && !PawnControl.CanUseCombatSkill(_view.ControlledPawn, SkillDefOf.Shooting))
                 { _view.SayAction("Rim3D_ShootingDisabled".Translate().ToString()); return false; }
                 var targetCell = ManualFireTargetCell();
-                if (Rim3DMultiplayer.LocalInput)
+                if (RimVisionMultiplayer.LocalInput)
                 {
                     if (verb != null || API.RimVisionCombat.Handles(_view.ControlledPawn, API.RimVisionAttackKind.Ranged))
-                        Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand
+                        RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand
                         {
-                            Action = Rim3DAction.Fire, Cell = targetCell, Count = mode, StartWork = begin,
+                            Action = RimVisionAction.Fire, Cell = targetCell, Count = mode, StartWork = begin,
                             Origin = _view._viewCamera.AimRay.origin, Direction = _view._viewCamera.AimRay.direction,
                             Target = _view.aimedThing as Pawn, AimPawnHeight = _view.aimedThing is Pawn target ? _view.PawnStandingSpriteTop(target) : 0
                         });
@@ -644,7 +644,7 @@ namespace Recovery.Rim3D
                     return false;
                 }
                 if (pawn == null || !pawn.Drafted || _view.controller.IsActing || _view.controller.CombatRecovering ||
-                    _view.controller.IsRunning && !Rim3DSettings.Current.ShootWhileRunningEnabled ||
+                    _view.controller.IsRunning && !RimVisionSettings.Current.ShootWhileRunningEnabled ||
                     pawn.stances.FullBodyBusy || Find.TickManager.Paused) return false;
                 var weapon = pawn.equipment?.Primary;
                 var verb = weapon?.TryGetComp<CompEquippable>()?.PrimaryVerb as Verb_LaunchProjectile;
@@ -670,7 +670,7 @@ namespace Recovery.Rim3D
                 if (projectileDef == null || projectileDef.projectile == null ||
                     !typeof(Projectile).IsAssignableFrom(projectileDef.thingClass))
                 { _view.SayAction("Rim3D_NoProjectile".Translate().ToString()); return false; }
-                if (Rim3DMultiplayer.Simulating)
+                if (RimVisionMultiplayer.Simulating)
                 {
                     if (!Finite(start) || !Finite(direction) || direction.sqrMagnitude < .01f) return false;
                     var offset = start - _view.controller.Position;
@@ -694,7 +694,7 @@ namespace Recovery.Rim3D
                     manual.PostMake();
                     manual.PostPostMake();
                     manual.Configure(start, direction, range);
-                    manual.DeterministicFlight = Rim3DMultiplayer.Simulating;
+                    manual.DeterministicFlight = RimVisionMultiplayer.Simulating;
                     if (manual.DeterministicFlight && aimPawn?.Map == _view.map && FPVManualBullet.ValidAimHeight(aimPawnHeight))
                     {
                         // Use the shooter's visible sprite height on every peer, including headless ones.
@@ -748,7 +748,7 @@ namespace Recovery.Rim3D
                     manualBullet.Configure(start, direction, range);
                     manualBullet.ConfirmHit = (hit, killed) =>
                     {
-                        if (manualBullet.DeterministicFlight) { Rim3DMultiplayer.ConfirmHit?.Invoke(pawn, killed); return; }
+                        if (manualBullet.DeterministicFlight) { RimVisionMultiplayer.ConfirmHit?.Invoke(pawn, killed); return; }
                         if (!_view.FirstPerson || _view.ControlledPawn != pawn) return;
                         _view.lastConfirmedHit = Time.unscaledTime;
                         _view.lastHitKilled = killed;
@@ -769,8 +769,8 @@ namespace Recovery.Rim3D
                 weapon.TryGetComp<CompApparelVerbOwner_Charged>()?.UsedOnce();
                 verb.ReloadableCompSource?.UsedOnce();
                 weapon.Notify_UsedWeapon(pawn);
-                if (Rim3DMultiplayer.Simulating)
-                    Rim3DMultiplayer.ShotSound?.Invoke(pawn, verb.verbProps.soundCast, verb.verbProps.soundCastTail);
+                if (RimVisionMultiplayer.Simulating)
+                    RimVisionMultiplayer.ShotSound?.Invoke(pawn, verb.verbProps.soundCast, verb.verbProps.soundCastTail);
                 else
                 {
                     verb.verbProps.soundCast?.PlayOneShot(new TargetInfo(pawn.Position, _view.map));
@@ -796,9 +796,9 @@ namespace Recovery.Rim3D
                 }
                 _view.nextManualShotTick = fire.NextShotTick;
                 if (fire.Overheated(tick)) _view.SayAction("Rim3D_WeaponOverheated".Translate().ToString());
-                if (Rim3DMultiplayer.Simulating) Rim3DMultiplayer.Shot?.Invoke(pawn);
+                if (RimVisionMultiplayer.Simulating) RimVisionMultiplayer.Shot?.Invoke(pawn);
                 _view.lastPlayerShot = Time.unscaledTime;
-                if (!Rim3DMultiplayer.Simulating) _view.AddWeaponRecoil();
+                if (!RimVisionMultiplayer.Simulating) _view.AddWeaponRecoil();
                 if (verb is Verb_ShootOneUse && ++fire.OneUseShotsFired >= verb.BurstShotCount)
                     weapon.Destroy();
                 return true;

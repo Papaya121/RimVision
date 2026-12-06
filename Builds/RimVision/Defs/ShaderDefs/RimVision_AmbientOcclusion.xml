@@ -1,0 +1,30 @@
+<Defs>
+  <ShaderDef>
+    <defName>RimVision_AODepth</defName>
+    <shaderProgram>
+      <vertexShaderFileName>RimVisionAODepth.vert.glsl</vertexShaderFileName>
+      <fragmentShaderFileName>RimVisionAODepth.frag.glsl</fragmentShaderFileName>
+      <cullMode>None</cullMode>
+    </shaderProgram>
+  </ShaderDef>
+  <ShaderDef>
+    <defName>RimVision_AOSample</defName>
+    <shaderProgram>
+      <vertexShaderFileName>RimVisionAOComposite.vert.glsl</vertexShaderFileName>
+      <fragmentShaderFileName>RimVisionAOSample.frag.glsl</fragmentShaderFileName>
+      <depthTest>false</depthTest>
+      <depthWrite>false</depthWrite>
+      <cullMode>None</cullMode>
+    </shaderProgram>
+  </ShaderDef>
+  <ShaderDef>
+    <defName>RimVision_AOComposite</defName>
+    <shaderProgram>
+      <vertexShaderFileName>RimVisionAOComposite.vert.glsl</vertexShaderFileName>
+      <fragmentShaderFileName>RimVisionAOComposite.frag.glsl</fragmentShaderFileName>
+      <depthTest>false</depthTest>
+      <depthWrite>false</depthWrite>
+      <cullMode>None</cullMode>
+    </shaderProgram>
+  </ShaderDef>
+</Defs>

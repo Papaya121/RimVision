@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     [Flags]
     public enum RimVisionInputChannels { None = 0, Movement = 1, Look = 2, Combat = 4, Interaction = 8, Shortcuts = 16, All = 31 }
@@ -46,8 +46,8 @@ namespace Recovery.Rim3D.API
         internal static string GestureLabel(string id, bool secondary)
         {
             if (!Bindings.TryGet(id, out var binding)) return string.Empty;
-            var key = Rim3DSettings.Current.ExtensionBinding(id, secondary, secondary ? binding.Secondary : binding.Primary);
-            var modifiers = binding.Gestures ? Rim3DSettings.Current.ExtensionModifiers(id, secondary, secondary ? binding.SecondaryModifiers : binding.PrimaryModifiers) : RimVisionInputModifiers.None;
+            var key = RimVisionSettings.Current.ExtensionBinding(id, secondary, secondary ? binding.Secondary : binding.Primary);
+            var modifiers = binding.Gestures ? RimVisionSettings.Current.ExtensionModifiers(id, secondary, secondary ? binding.SecondaryModifiers : binding.PrimaryModifiers) : RimVisionInputModifiers.None;
             return new RimVisionInputGesture(key, modifiers).ToString();
         }
 
@@ -56,7 +56,7 @@ namespace Recovery.Rim3D.API
     }
 }
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -113,8 +113,8 @@ namespace Recovery.Rim3D
                     bool cancelled = cancel || !entry.Active || !Application.isFocused || view.TextInputFocused ||
                         view.ExternalInputBlocked || view.cameraFlight || view.FallPresentationActive || view.MortarAiming ||
                         view.ApiInputBlocked(entry.Value.Channel) || !API.RimVisionInput.MatchesContext(entry.Value.Context, state);
-                    var primary = Rim3DSettings.Current.ExtensionBinding(entry.Id, false, entry.Value.Primary);
-                    var secondary = Rim3DSettings.Current.ExtensionBinding(entry.Id, true, entry.Value.Secondary);
+                    var primary = RimVisionSettings.Current.ExtensionBinding(entry.Id, false, entry.Value.Primary);
+                    var secondary = RimVisionSettings.Current.ExtensionBinding(entry.Id, true, entry.Value.Secondary);
                     bool physicallyHeld = primary != KeyCode.None && Input.GetKey(primary) || secondary != KeyCode.None && Input.GetKey(secondary);
                     if (!physicallyHeld) _suspendedBindings.Remove(entry);
                     if (cancelled && physicallyHeld) _suspendedBindings.Add(entry);
@@ -124,8 +124,8 @@ namespace Recovery.Rim3D
                     try
                     {
                         if (!cancelled) cancelled = !entry.Value.Available(state);
-                        if (!cancelled && !_suspendedBindings.Contains(entry)) held = primary != KeyCode.None && !_consumedKeys.Contains(primary) && Input.GetKey(primary) && (!entry.Value.Gestures || API.RimVisionInput.ModifiersHeld(Rim3DSettings.Current.ExtensionModifiers(entry.Id, false, entry.Value.PrimaryModifiers))) ||
-                            secondary != KeyCode.None && !_consumedKeys.Contains(secondary) && Input.GetKey(secondary) && (!entry.Value.Gestures || API.RimVisionInput.ModifiersHeld(Rim3DSettings.Current.ExtensionModifiers(entry.Id, true, entry.Value.SecondaryModifiers)));
+                        if (!cancelled && !_suspendedBindings.Contains(entry)) held = primary != KeyCode.None && !_consumedKeys.Contains(primary) && Input.GetKey(primary) && (!entry.Value.Gestures || API.RimVisionInput.ModifiersHeld(RimVisionSettings.Current.ExtensionModifiers(entry.Id, false, entry.Value.PrimaryModifiers))) ||
+                            secondary != KeyCode.None && !_consumedKeys.Contains(secondary) && Input.GetKey(secondary) && (!entry.Value.Gestures || API.RimVisionInput.ModifiersHeld(RimVisionSettings.Current.ExtensionModifiers(entry.Id, true, entry.Value.SecondaryModifiers)));
                         if (!held && wasHeld && physicallyHeld && (_consumedKeys.Contains(primary) || _consumedKeys.Contains(secondary))) cancelled = true;
                         if (cancelled && physicallyHeld) _suspendedBindings.Add(entry);
                         if (held || wasHeld)

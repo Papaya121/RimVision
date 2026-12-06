@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
-using Recovery.Rim3D.API;
+using RimVision.API;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed class RimVisionApiRequestCommand
     {
@@ -36,8 +36,8 @@ namespace Recovery.Rim3D
 
         internal bool RequestApiNavigation(Pawn pawn, bool control)
         {
-            if (_apiDisposed || simulationOnly || _visualLayer || Rim3DMultiplayer.Simulating || FallPresentationActive ||
-                Rim3DMultiplayer.PawnLocked && (!control || pawn != ControlledPawn)) return false;
+            if (_apiDisposed || simulationOnly || _visualLayer || RimVisionMultiplayer.Simulating || FallPresentationActive ||
+                RimVisionMultiplayer.PawnLocked && (!control || pawn != ControlledPawn)) return false;
             if (control && (pawn == null || !PawnControl.CanAcquire(pawn))) return false;
             _apiNavigation = (pawn, control);
             return true;
@@ -48,7 +48,7 @@ namespace Recovery.Rim3D
             int requestId = _nextApiRequestId = _nextApiRequestId == int.MaxValue ? 1 : _nextApiRequestId + 1;
             var request = new RimVisionActionRequest(requestId, id);
             _pendingApiRequests.Add(requestId, request);
-            if (_apiDisposed || simulationOnly || _visualLayer || Rim3DMultiplayer.Simulating || !FirstPerson ||
+            if (_apiDisposed || simulationOnly || _visualLayer || RimVisionMultiplayer.Simulating || !FirstPerson ||
                 !controller.Active || _pendingApiRequests.Count + _apiJobRequests.Count > 256)
             {
                 NotifyApiResult(requestId, false, "Rim3D_ActionUnavailable".Translate().ToString());
@@ -61,12 +61,12 @@ namespace Recovery.Rim3D
             if (!valid) { NotifyApiResult(requestId, false, validationReason); return request; }
             var command = new RimVisionApiRequestCommand { RequestId = requestId, Id = id, TargetMap = targetMap,
                 Target = target, Cell = cell, Value = value };
-            if (Rim3DMultiplayer.Active)
+            if (RimVisionMultiplayer.Active)
             {
-                if (Rim3DMultiplayer.SendApiRequest == null) NotifyApiResult(requestId, false, "Multiplayer API request bridge is unavailable.");
-                else Rim3DMultiplayer.SendApiRequest(controller, command);
+                if (RimVisionMultiplayer.SendApiRequest == null) NotifyApiResult(requestId, false, "Multiplayer API request bridge is unavailable.");
+                else RimVisionMultiplayer.SendApiRequest(controller, command);
             }
-            else _apiRequests.Enqueue((ControlledPawn, new Rim3DCommand { Kind = id, Target = target, Cell = cell, Count = value }, targetMap, requestId));
+            else _apiRequests.Enqueue((ControlledPawn, new RimVisionCommand { Kind = id, Target = target, Cell = cell, Count = value }, targetMap, requestId));
             return request;
         }
 
@@ -74,7 +74,7 @@ namespace Recovery.Rim3D
         public bool ExecuteApiRequest(RimVisionApiRequestCommand command, out string reason, Action<RimVisionJobEvent> jobResult)
         {
             reason = null;
-            if (command == null || _apiDisposed || !controller.Active || Rim3DMultiplayer.LocalInput) return false;
+            if (command == null || _apiDisposed || !controller.Active || RimVisionMultiplayer.LocalInput) return false;
             return command.TargetMap != null
                 ? TryApplyLayerAction(command.Id, command.TargetMap, command.Target, command.Cell, command.Value, out reason, command.RequestId, jobResult)
                 : TryExecuteExtensionAction(command.Id, command.Target, command.Cell, command.Value, out reason, command.RequestId, jobResult);
@@ -108,7 +108,7 @@ namespace Recovery.Rim3D
         void CloseApiRequests()
         {
             foreach (var request in _pendingApiRequests.Values)
-                request.Complete(Rim3DMultiplayer.Active ? RimVisionRequestStatus.Detached : RimVisionRequestStatus.Cancelled, null);
+                request.Complete(RimVisionMultiplayer.Active ? RimVisionRequestStatus.Detached : RimVisionRequestStatus.Cancelled, null);
             foreach (var request in _apiJobRequests.Values) request.UpdateJob(RimVisionJobStatus.Detached, request.JobId);
             _apiJobRequests.Clear(); _completedApiJobs.Clear();
             _pendingApiRequests.Clear(); _completedApiRequests.Clear(); _apiNavigation = null;

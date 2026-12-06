@@ -3,7 +3,7 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public enum RimVisionControlChange { Acquired, Changed, Restored, Unavailable, Released }
 
@@ -12,7 +12,7 @@ namespace Recovery.Rim3D.API
         public Pawn Actor { get; }
         public Thing Carrier { get; }
         public Map Map { get; }
-        public bool Multiplayer => Rim3DMultiplayer.Active;
+        public bool Multiplayer => RimVisionMultiplayer.Active;
         readonly bool _contained;
         internal bool Valid => Actor != null && !Actor.Destroyed && !Actor.Dead && Carrier?.Spawned == true && !Carrier.Destroyed &&
             Carrier.Map == Map && (Actor.Spawned ? Actor.Map == Map : _contained && RimVisionControl.ContainedBy(Actor, Carrier));

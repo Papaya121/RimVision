@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -31,6 +31,16 @@ namespace Recovery.Rim3D
 
             readonly bool[] _terrainEdgeAlpha = new bool[8];
 
+            Material NewGroundSurfaceMaterial(TerrainDef terrain)
+            {
+                var material = NewMaterial(terrain.DrawMatSingle.mainTexture, terrain.DrawColor, true);
+#if !UNITY_EDITOR
+                material.engineMaterial.WrapModeOverride = Waylith.Rendering.TextureWrapMode.Repeat;
+                material.mainTextureScale = new Vector2(.5f, -.5f);
+#endif
+                return material;
+            }
+
             void BuildGroundSides(Material[,] cells, int x0, int z0, int x1, int z1)
             {
                 for (int z = z0; z < z1; z++)
@@ -47,8 +57,8 @@ namespace Recovery.Rim3D
                     if (!south && !north && !west && !east) continue;
                     if (!_groundSideMaterials.TryGetValue(terrain, out var material))
                     {
-                        material = NewMaterial(terrain.DrawMatSingle.mainTexture, terrain.DrawColor, true);
-                        material.SetInt("_Cull", (int)CullMode.Back);
+                        material = NewGroundSurfaceMaterial(terrain);
+                        material.SetInt("_Cull", ModAssets.CullBack);
                         _groundSideMaterials.Add(terrain, material);
                     }
                     var geometry = Batch(material, new Vector3(x, 0, z));
@@ -128,12 +138,15 @@ namespace Recovery.Rim3D
                                 _view.terrainMaterials.Add(adjacent, ground);
                             }
                             material = new Material(ground) { hideFlags = HideFlags.DontSave, renderQueue = 2502 + Mathf.Clamp(adjacent.renderPrecedence, 0, 400) };
+#if !UNITY_EDITOR
+                            material.engineMaterial.WrapModeOverride = ground.engineMaterial.WrapModeOverride;
+#endif
                             material.SetFloat("_TerrainEdge", 1);
                             material.SetFloat("_TerrainDepthBias", -1);
                             material.SetFloat("_TerrainRough", adjacent.edgeType == TerrainDef.TerrainEdgeType.FadeRough ? 1 : 0);
                             material.SetTexture("_AlphaAddTex", TexGame.AlphaAddTex);
-                            material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-                            material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                            material.SetInt("_SrcBlend", ModAssets.BlendSrcAlpha);
+                            material.SetInt("_DstBlend", ModAssets.BlendOneMinusSrcAlpha);
                             material.SetFloat("_ZWrite", 0);
                             _view.materials.Add(material);
                             _view._terrainEdgeMaterials.Add(adjacent, material);

@@ -3,11 +3,11 @@ using RimWorld;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     // Preserve stock ingestion, effects and nutrition; manual meals only
     // replace destination selection with the pawn's occupied cell.
-    public sealed class JobDriver_Rim3DIngest : JobDriver_Ingest
+    public sealed class JobDriver_RimVisionIngest : JobDriver_Ingest
     {
         bool OnChair => pawn.Position.GetEdifice(pawn.Map)?.def.building?.isSittable == true;
 

@@ -4,7 +4,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public struct RimVisionModelFrame
     {
@@ -66,7 +66,7 @@ namespace Recovery.Rim3D.API
     }
 }
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -175,7 +175,7 @@ namespace Recovery.Rim3D
                         model.Entry.Value.Update(context, ref frame);
                         if (!frame.Valid) throw new InvalidOperationException("Invalid model frame.");
                         context.Root.transform.localPosition = frame.Pose.Position;
-                        context.Root.transform.localRotation = frame.Pose.Rotation.normalized;
+                        context.Root.transform.localRotation = frame.Pose.NormalizedRotation;
                         context.Root.transform.localScale = frame.Scale;
                         context.Root.SetActive(visible && frame.Visible);
                         model.PickingBounds = frame.PickingBounds;

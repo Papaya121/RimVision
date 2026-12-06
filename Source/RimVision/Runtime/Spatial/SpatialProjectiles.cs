@@ -1,10 +1,10 @@
 using System.Collections.Generic;
-using Recovery.Rim3D.API;
+using RimVision.API;
 using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class FPVManualBullet
     {
@@ -135,7 +135,7 @@ namespace Recovery.Rim3D
             float width = size.x, depth = size.z, height;
             if (thing is Pawn pawn)
             {
-                center = Rim3DMultiplayer.GetPosition?.Invoke(pawn) ?? pawn.Position.ToVector3Shifted();
+                center = RimVisionMultiplayer.GetPosition?.Invoke(pawn) ?? pawn.Position.ToVector3Shifted();
                 bool prone = pawn.Downed || pawn.GetPosture() != PawnPosture.Standing;
                 height = prone ? .35f : CollisionHeight(pawn);
                 width = depth = .8f;

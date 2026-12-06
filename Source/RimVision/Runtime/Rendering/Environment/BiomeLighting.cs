@@ -3,7 +3,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -33,7 +33,7 @@ namespace Recovery.Rim3D
             skySunDirection = SkyRenderer.SunDirection(map);
             float elevation = skySunDirection.y;
             float nightAmount = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.25f, .05f, elevation));
-            float nightBrightness = Mathf.Lerp(1, Rim3DSettings.Current.NightBrightness, nightAmount);
+            float nightBrightness = Mathf.Lerp(1, RimVisionSettings.Current.NightBrightness, nightAmount);
             var night = biomeLight.Night * nightBrightness;
             biomeSkyDay = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.18f, .30f, elevation));
             float twilight = (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.02f, .4f, Mathf.Abs(elevation)))) * biomeSkyDay;

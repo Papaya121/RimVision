@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     sealed class NeighborMapRendering : IDisposable
     {
@@ -32,7 +32,7 @@ namespace Recovery.Rim3D
 
         internal void Update()
         {
-            bool enabled = Rim3DSettings.Current.NeighborMaps;
+            bool enabled = RimVisionSettings.Current.NeighborMaps;
             if (_root.activeSelf != enabled) _root.SetActive(enabled);
             if (!enabled || Time.unscaledTime < _nextCheck) return;
             _nextCheck = Time.unscaledTime + .25f;
@@ -147,7 +147,7 @@ namespace Recovery.Rim3D
                 var source = graphic.MatAt(plant.Rotation, plant);
                 if (source == null || source.mainTexture == null || source.mainTexture == BaseContent.BadTex) continue;
                 var size = graphic.drawSize * plant.def.plant.visualSizeRange.LerpThroughRange(plant.Growth)
-                    * Rim3DSettings.Current.TreeScaleFor(plant.def);
+                    * RimVisionSettings.Current.TreeScaleFor(plant.def);
                 Batch(batches, Convert(source, _plants)).DiagonalCards(plant.Position.ToVector3Shifted(),
                     size.x, size.y, 0);
             }

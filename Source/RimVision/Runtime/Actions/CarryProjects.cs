@@ -5,7 +5,7 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -301,7 +301,7 @@ namespace Recovery.Rim3D
 
             void TakeItem(Thing target, int count, bool fromStorage)
             {
-                if (_view.SyncAction(Rim3DAction.Take, target, count, fromStorage ? "Storage" : null)) return;
+                if (_view.SyncAction(RimVisionAction.Take, target, count, fromStorage ? "Storage" : null)) return;
                 if (!(fromStorage ? CanTakeStoredItem(target) : CanTouchCarryTarget(target)) ||
                     target.def.category != ThingCategory.Item || count <= 0) return;
                 var pawn = _view.ControlledPawn;
@@ -372,9 +372,9 @@ namespace Recovery.Rim3D
                 var carried = pawn?.carryTracker?.CarriedThing;
                 if (carried == null) return;
                 var cell = requestedCell ?? _view.FPVDropCell();
-                if (Rim3DMultiplayer.LocalInput)
+                if (RimVisionMultiplayer.LocalInput)
                 {
-                    Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand { Action = Rim3DAction.Drop, Target = carried, Cell = cell });
+                    RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand { Action = RimVisionAction.Drop, Target = carried, Cell = cell });
                     return;
                 }
                 if (!cell.InBounds(_view.map) || (cell.ToVector3Shifted() - pawn.Position.ToVector3Shifted()).sqrMagnitude > 4.01f ||
@@ -400,7 +400,7 @@ namespace Recovery.Rim3D
 
             internal bool StoreFPVCarry()
             {
-                if (_view.SyncAction(Rim3DAction.Store)) return true;
+                if (_view.SyncAction(RimVisionAction.Store)) return true;
                 var pawn = _view.ControlledPawn;
                 var carried = pawn?.carryTracker?.CarriedThing;
                 if (carried == null) return true;
@@ -418,7 +418,7 @@ namespace Recovery.Rim3D
 
             internal void TakeInventoryItem(Thing thing)
             {
-                if (_view.SyncAction(Rim3DAction.TakeInventory, thing)) return;
+                if (_view.SyncAction(RimVisionAction.TakeInventory, thing)) return;
                 var pawn = _view.ControlledPawn;
                 if (_view.controller.IsResting || pawn.inventory?.innerContainer.Contains(thing) != true) return;
                 var carried = pawn.carryTracker?.CarriedThing;
@@ -435,7 +435,7 @@ namespace Recovery.Rim3D
 
             internal void MergeFPVInventory()
             {
-                if (_view.SyncAction(Rim3DAction.MergeInventory)) return;
+                if (_view.SyncAction(RimVisionAction.MergeInventory)) return;
                 var inventory = _view.ControlledPawn?.inventory?.innerContainer;
                 if (inventory == null || _view.controller.IsResting) return;
                 _view.controller.ReturnToManual();
@@ -455,7 +455,7 @@ namespace Recovery.Rim3D
 
             internal void DropInventoryItem(Thing thing)
             {
-                if (_view.SyncAction(Rim3DAction.DropInventory, thing)) return;
+                if (_view.SyncAction(RimVisionAction.DropInventory, thing)) return;
                 var pawn = _view.ControlledPawn;
                 if (_view.controller.IsResting || pawn.inventory?.innerContainer.Contains(thing) != true) return;
                 string label = thing.LabelCap.ToString();
@@ -467,7 +467,7 @@ namespace Recovery.Rim3D
 
             internal void RemoveFPVApparel(Thing thing)
             {
-                if (_view.SyncAction(Rim3DAction.RemoveApparel, thing)) return;
+                if (_view.SyncAction(RimVisionAction.RemoveApparel, thing)) return;
                 var pawn = _view.ControlledPawn;
                 if (!(thing is Apparel apparel) || pawn?.apparel == null || _view.controller.IsResting ||
                     !pawn.apparel.WornApparel.Contains(apparel) || pawn.apparel.IsLocked(apparel)) return;
@@ -483,7 +483,7 @@ namespace Recovery.Rim3D
 
             internal void DropEquippedFPVWeapon()
             {
-                if (_view.SyncAction(Rim3DAction.DropWeapon)) return;
+                if (_view.SyncAction(RimVisionAction.DropWeapon)) return;
                 var pawn = _view.ControlledPawn;
                 var weapon = pawn?.equipment?.Primary;
                 if (weapon == null || _view.controller.IsResting) return;
@@ -495,7 +495,7 @@ namespace Recovery.Rim3D
 
             internal void SwapHandsAndEquipment()
             {
-                if (_view.SyncAction(Rim3DAction.Swap)) return;
+                if (_view.SyncAction(RimVisionAction.Swap)) return;
                 var pawn = _view.ControlledPawn;
                 if (_view.controller.IsResting || pawn?.equipment == null || pawn.carryTracker == null)
                 { _view.SayAction("Rim3D_CannotChangeEquipment".Translate().ToString()); return; }
@@ -561,7 +561,7 @@ namespace Recovery.Rim3D
 
             internal void DepositFPVResource(Thing target)
             {
-                if (_view.SyncAction(Rim3DAction.Deposit, target)) return;
+                if (_view.SyncAction(RimVisionAction.Deposit, target)) return;
                 var pawn = _view.ControlledPawn;
                 var carried = pawn?.carryTracker?.CarriedThing;
                 if (carried == null || !(target is IConstructible project) || !_view.CanTouchCarryTarget(target) ||

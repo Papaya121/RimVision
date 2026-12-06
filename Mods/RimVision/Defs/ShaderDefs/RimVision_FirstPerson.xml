@@ -1,0 +1,28 @@
+<Defs>
+  <ShaderDef>
+    <defName>RimVision_FirstPersonWeapon</defName>
+    <shaderProgram>
+      <vertexShaderFileName>RimVisionFirstPerson.vert.glsl</vertexShaderFileName>
+      <fragmentShaderFileName>RimVisionFirstPerson.frag.glsl</fragmentShaderFileName>
+      <blendMode>Custom</blendMode>
+      <blendSrcFactor>One</blendSrcFactor>
+      <blendDstFactor>OneMinusSrcAlpha</blendDstFactor>
+      <depthTest>true</depthTest>
+      <depthWrite>true</depthWrite>
+      <cullMode>None</cullMode>
+      <renderQueue>4000</renderQueue>
+    </shaderProgram>
+  </ShaderDef>
+  <ShaderDef>
+    <defName>RimVision_FirstPersonComposite</defName>
+    <shaderProgram>
+      <fragmentShaderFileName>RimVisionViewComposite.frag.glsl</fragmentShaderFileName>
+      <blendMode>Custom</blendMode>
+      <blendSrcFactor>One</blendSrcFactor>
+      <blendDstFactor>OneMinusSrcAlpha</blendDstFactor>
+      <depthTest>false</depthTest>
+      <depthWrite>false</depthWrite>
+      <cullMode>None</cullMode>
+    </shaderProgram>
+  </ShaderDef>
+</Defs>

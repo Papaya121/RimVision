@@ -4,11 +4,11 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     // Manual treatment uses only the medicine already in the hands. Native
     // finalization preserves tend quality, self-tend penalties, XP and effects.
-    public sealed class JobDriver_Rim3DTend : JobDriver
+    public sealed class JobDriver_RimVisionTend : JobDriver
     {
         Pawn Patient => job.targetA.Pawn;
         public override string GetReport() => (Patient == pawn ? "Rim3D_SelfTendReport" : "Rim3D_TendReport")
@@ -89,7 +89,7 @@ namespace Recovery.Rim3D
             }
 
             internal bool CanTendFPV(Pawn patient) => PawnControl.Eligible(_view.ControlledPawn) && !_view.controller.IsResting &&
-                JobDriver_Rim3DTend.CanTreat(_view.ControlledPawn, patient) &&
+                JobDriver_RimVisionTend.CanTreat(_view.ControlledPawn, patient) &&
                 (patient == _view.ControlledPawn || _view.CanTouchCarryTarget(patient) && !patient.IsForbidden(_view.ControlledPawn) &&
                     _view.ControlledPawn.CanReserve(patient));
 
@@ -105,7 +105,7 @@ namespace Recovery.Rim3D
             internal void TendFPV(Pawn patient)
             {
                 if (!_view.CanTendFPV(patient)) { _view.SayAction("Rim3D_ActionUnavailable".Translate().ToString()); return; }
-                if (_view.SyncAction(Rim3DAction.Tend, patient)) return;
+                if (_view.SyncAction(RimVisionAction.Tend, patient)) return;
                 _view.ResetCarryInput();
                 _view.constructionDef = null;
                 if (_view.ControlledPawn.Drafted) _view.controller.SetCombat(false);

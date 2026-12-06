@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public enum RimVisionRequestStatus { Pending, Succeeded, Rejected, Cancelled, Detached }
     public enum RimVisionViewEventKind { WeaponChanged, HeldItemChanged, AimStarted, AimEnded, Shot, Melee, MovementChanged, CameraChanged }

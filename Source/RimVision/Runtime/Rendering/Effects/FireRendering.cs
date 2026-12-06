@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -127,7 +127,7 @@ namespace Recovery.Rim3D
                     // Building fires can be cell fires rather than attached Things.
                     var burningBuilding = fire == null ? null : fire.parent as Building ??
                         (fire.parent == null && cell.InBounds(_view.map) ? cell.GetEdifice(_view.map) : null);
-                    bool visible = Rim3DSettings.Current.EffectsEnabled(Rim3DSettings.Current.FireEffects) && cell.InBounds(_view.map) && !_view.map.fogGrid.IsFogged(cell) &&
+                    bool visible = RimVisionSettings.Current.EffectsEnabled(RimVisionSettings.Current.FireEffects) && cell.InBounds(_view.map) && !_view.map.fogGrid.IsFogged(cell) &&
                         (visual.Anchor != null && visual.Anchor.Always ||
                          (visual.Fuel == null || visual.Fuel.HasFuel) && (visual.Anchor == null ||
                           (visual.Power == null || visual.Power.PowerOn) && (!visual.HasGameLight || _view._gameLighting.HasGlowingThing(thing.thingIDNumber))));
@@ -158,9 +158,7 @@ namespace Recovery.Rim3D
                         renderer.sharedMaterial = material;
                         renderer.shadowCastingMode = ShadowCastingMode.Off;
                         renderer.receiveShadows = false;
-                        var properties = new MaterialPropertyBlock();
-                        properties.SetFloat(_firePhaseId, (thing.thingIDNumber & 1023) * .37f);
-                        renderer.SetPropertyBlock(properties);
+                        EffectMaterialInstance.Attach(renderer).SetFloat(_firePhaseId, (thing.thingIDNumber & 1023) * .37f);
                         if (floorTorch)
                         {
                             var model = _view.optionalModels?.Find(thing.def.defName, thing.Graphic.path);

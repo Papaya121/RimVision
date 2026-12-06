@@ -3,16 +3,18 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
-    public sealed partial class Rim3DSettings : ModSettings
+    public sealed partial class RimVisionSettings : ModSettings
     {
         static readonly string[] _tabs = { "Graphics", "World", "Effects", "Interface", "Controls", "Minigames" };
-        public static Rim3DSettings Current { get; internal set; } = new Rim3DSettings();
+        public static RimVisionSettings Current { get; internal set; } = new RimVisionSettings();
         public bool VisualEffects = true, WeatherParticles = true, WeatherFog = true;
         public bool GroundSnow = true, FireEffects = true, GroundShadows = true, AmbientOcclusion = true;
         float _ambientOcclusionIntensity = 1;
         internal float AmbientOcclusionIntensity => _ambientOcclusionIntensity;
+        bool _fullResolutionAmbientOcclusion;
+        internal bool FullResolutionAmbientOcclusion => _fullResolutionAmbientOcclusion;
         public bool CameraBob = true, DamageShake = true, StatusEffects = true;
         float _walkCameraBobIntensity = 1, _runCameraBobIntensity = 1;
         internal float WalkCameraBobIntensity => _walkCameraBobIntensity;
@@ -28,7 +30,7 @@ namespace Recovery.Rim3D
             get
             {
 #if UNITY_EDITOR
-                if (Rim3DPreview.Instance != null && Rim3DPreview.Instance.HideInterfaceForScreenshots) return true;
+                if (RimVisionPreview.Instance != null && RimVisionPreview.Instance.HideInterfaceForScreenshots) return true;
 #endif
                 return _hideInterface;
             }
@@ -37,15 +39,15 @@ namespace Recovery.Rim3D
         {
             _hideInterface = !HideInterface;
 #if UNITY_EDITOR
-            if (Rim3DPreview.Instance != null) Rim3DPreview.Instance.HideInterfaceForScreenshots = false;
+            if (RimVisionPreview.Instance != null) RimVisionPreview.Instance.HideInterfaceForScreenshots = false;
 #endif
         }
         bool _resourceHud = true;
         internal bool ResourceHud => _resourceHud;
         bool _compass = true;
         public bool Compass => _compass;
-        internal bool CompassEnabled => _compass && (!Rim3DMultiplayer.Active ||
-            Rim3DMultiplayer.CompassDisabled?.Invoke() != true);
+        internal bool CompassEnabled => _compass && (!RimVisionMultiplayer.Active ||
+            RimVisionMultiplayer.CompassDisabled?.Invoke() != true);
         bool _firstPersonHands = true;
         internal bool FirstPersonHands => _firstPersonHands;
         HashSet<string> _additionalHudNeeds = new HashSet<string>();
@@ -72,6 +74,11 @@ namespace Recovery.Rim3D
         float _modelLodDistance = 48, _modelCardDistance = 112;
         internal bool DistantModelCards => _distantModelCards;
         internal float ModelCardDistance => _modelCardDistance;
+        bool _fixedTreeCards;
+        internal bool FixedTreeCards => _fixedTreeCards;
+        const int DefaultTreeCardDistance = 56;
+        int _treeCardDistance = DefaultTreeCardDistance;
+        internal int TreeCardDistance => _treeCardDistance;
         bool _simpleWater;
         internal bool SimpleWater => _simpleWater;
         bool _plantWind = true;
@@ -88,8 +95,8 @@ namespace Recovery.Rim3D
             _minigameMultipliers.TryGetValue(kind, out float value) ? WorkMinigames.ClampRewardMultiplier(value) : 1;
         public bool MinigameWorkBonus => _minigameExperience;
         public bool MinigameExperience => MinigameWorkBonus;
-        internal bool MinigameWorkBonusEnabled => Rim3DMultiplayer.Active
-            ? Rim3DMultiplayer.MinigameRewardsAllowed?.Invoke() == true : _minigameExperience;
+        internal bool MinigameWorkBonusEnabled => RimVisionMultiplayer.Active
+            ? RimVisionMultiplayer.MinigameRewardsAllowed?.Invoke() == true : _minigameExperience;
         bool _lockClientPawns;
         public bool LockClientPawns => _lockClientPawns;
         bool _blockAutomaticPawnSwitch;
@@ -97,11 +104,21 @@ namespace Recovery.Rim3D
         public bool DisablePlantSlowdown;
         bool _shootWhileRunning;
         public bool ShootWhileRunning => _shootWhileRunning;
-        internal bool ShootWhileRunningEnabled => Rim3DMultiplayer.Active
-            ? Rim3DMultiplayer.ShootWhileRunningAllowed?.Invoke() == true : _shootWhileRunning;
-        public float FieldOfView = 75, MouseSensitivity = 1, RenderScale = 1;
-        float _viewDistance = 200;
+        internal bool ShootWhileRunningEnabled => RimVisionMultiplayer.Active
+            ? RimVisionMultiplayer.ShootWhileRunningAllowed?.Invoke() == true : _shootWhileRunning;
+        const float DefaultRenderScale = 1;
+        public float FieldOfView = 75, MouseSensitivity = 1, RenderScale = DefaultRenderScale;
+        const float DefaultViewDistance = 100;
+        float _viewDistance = DefaultViewDistance;
         internal float ViewDistance => _viewDistance;
+        const int DefaultGrassDrawDistance = 60, DefaultGroundItemDrawDistance = 80, MaxDetailDrawDistance = 300;
+        const int DefaultShadowDrawDistance = 45, DefaultAmbientOcclusionDistance = 35;
+        int _grassDrawDistance = DefaultGrassDrawDistance, _groundItemDrawDistance = DefaultGroundItemDrawDistance;
+        int _shadowDrawDistance = DefaultShadowDrawDistance, _ambientOcclusionDistance = DefaultAmbientOcclusionDistance;
+        internal int GrassDrawDistance => _grassDrawDistance;
+        internal int GroundItemDrawDistance => _groundItemDrawDistance;
+        internal int ShadowDrawDistance => _shadowDrawDistance;
+        internal int AmbientOcclusionDistance => _ambientOcclusionDistance;
         public float NightBrightness = 1;
         public int MaxPawnTextureResolution = 1024;
         int _mountainSimplification = 2;
@@ -120,6 +137,7 @@ namespace Recovery.Rim3D
             Scribe_Values.Look(ref FireEffects, "fireEffects", true);
             Scribe_Values.Look(ref GroundShadows, "groundShadows", true);
             Scribe_Values.Look(ref AmbientOcclusion, "ambientOcclusion", true);
+            Scribe_Values.Look(ref _fullResolutionAmbientOcclusion, "fullResolutionAmbientOcclusion", false);
             Scribe_Values.Look(ref _ambientOcclusionIntensity, "ambientOcclusionIntensity", 1);
             Scribe_Values.Look(ref CameraBob, "cameraBob", true);
             Scribe_Values.Look(ref _walkCameraBobIntensity, "walkCameraBobIntensity", 1);
@@ -158,8 +176,11 @@ namespace Recovery.Rim3D
             Scribe_Values.Look(ref _distantModelCards, "distantModelCards", true);
             Scribe_Values.Look(ref _modelLodDistance, "modelLodDistance", 48);
             Scribe_Values.Look(ref _modelCardDistance, "modelCardDistance", 112);
+            Scribe_Values.Look(ref _fixedTreeCards, "fixedTreeCards", false);
+            Scribe_Values.Look(ref _treeCardDistance, "treeCardDistance", DefaultTreeCardDistance);
             _modelLodDistance = Mathf.Clamp(_modelLodDistance, 24, 96);
             _modelCardDistance = Mathf.Clamp(_modelCardDistance, 96, 240);
+            _treeCardDistance = _treeCardDistance <= 0 ? 0 : Mathf.Clamp(_treeCardDistance, 8, 96);
             Scribe_Values.Look(ref _simpleWater, "simpleWater", false);
             Scribe_Values.Look(ref _neighborMaps, "neighborMaps", false);
             Scribe_Values.Look(ref InvertMouseY, "invertMouseY", false);
@@ -176,8 +197,12 @@ namespace Recovery.Rim3D
             Scribe_Values.Look(ref _shootWhileRunning, "shootWhileRunning", false);
             Scribe_Values.Look(ref FieldOfView, "fieldOfView", 75);
             Scribe_Values.Look(ref MouseSensitivity, "mouseSensitivity", 1);
-            Scribe_Values.Look(ref RenderScale, "renderScale", 1);
-            Scribe_Values.Look(ref _viewDistance, "viewDistance", 200);
+            Scribe_Values.Look(ref RenderScale, "renderScale", DefaultRenderScale);
+            Scribe_Values.Look(ref _viewDistance, "viewDistance", DefaultViewDistance);
+            Scribe_Values.Look(ref _grassDrawDistance, "grassDrawDistance", DefaultGrassDrawDistance);
+            Scribe_Values.Look(ref _groundItemDrawDistance, "groundItemDrawDistance", DefaultGroundItemDrawDistance);
+            Scribe_Values.Look(ref _shadowDrawDistance, "shadowDrawDistance", DefaultShadowDrawDistance);
+            Scribe_Values.Look(ref _ambientOcclusionDistance, "ambientOcclusionDistance", DefaultAmbientOcclusionDistance);
             Scribe_Values.Look(ref NightBrightness, "nightBrightness", 1);
             Scribe_Values.Look(ref MaxPawnTextureResolution, "maxPawnTextureResolution", 1024);
             Scribe_Values.Look(ref _mountainSimplification, "mountainSimplification", 2);
@@ -188,9 +213,13 @@ namespace Recovery.Rim3D
         {
             FieldOfView = Clamp(FieldOfView, 50, 110, 75);
             MouseSensitivity = Clamp(MouseSensitivity, .2f, 3, 1);
-            RenderScale = Clamp(RenderScale, .5f, 1.5f, 1);
-            _viewDistance = Clamp(_viewDistance, 0, 1000, 200);
+            RenderScale = Clamp(RenderScale, .5f, 1.5f, DefaultRenderScale);
+            _viewDistance = Clamp(_viewDistance, 0, 1000, DefaultViewDistance);
             if (_viewDistance > 0) _viewDistance = Mathf.Max(50, _viewDistance);
+            _grassDrawDistance = Mathf.Clamp(_grassDrawDistance, 0, MaxDetailDrawDistance);
+            _groundItemDrawDistance = Mathf.Clamp(_groundItemDrawDistance, 0, MaxDetailDrawDistance);
+            _shadowDrawDistance = Mathf.Clamp(_shadowDrawDistance, 0, MaxDetailDrawDistance);
+            _ambientOcclusionDistance = Mathf.Clamp(_ambientOcclusionDistance, 0, MaxDetailDrawDistance);
             NightBrightness = Clamp(NightBrightness, 1, 4, 1);
             _ambientOcclusionIntensity = Clamp(_ambientOcclusionIntensity, 0, 2, 1);
             _walkCameraBobIntensity = Clamp(_walkCameraBobIntensity, 0, 5, 1);
@@ -214,6 +243,7 @@ namespace Recovery.Rim3D
             _plantWind = true;
             _ambientOcclusionIntensity = 1;
             VisualEffects = WeatherParticles = WeatherFog = GroundSnow = FireEffects = GroundShadows = AmbientOcclusion = true;
+            _fullResolutionAmbientOcclusion = false;
             CameraBob = DamageShake = StatusEffects = FirstPersonItems = CharacterHud = NeedsHud = true;
             _portraitPawnSwitch = true;
             _compass = true;
@@ -226,6 +256,8 @@ namespace Recovery.Rim3D
             _modelLods = _distantModelCards = true;
             _modelLodDistance = 48;
             _modelCardDistance = 112;
+            _fixedTreeCards = false;
+            _treeCardDistance = DefaultTreeCardDistance;
             _simpleWater = false;
             _neighborMaps = false;
             ZoneOutlines = true;
@@ -247,8 +279,14 @@ namespace Recovery.Rim3D
             _blockAutomaticPawnSwitch = false;
             DisablePlantSlowdown = false;
             _shootWhileRunning = false;
-            FieldOfView = 75; MouseSensitivity = RenderScale = 1;
-            _viewDistance = 200;
+            FieldOfView = 75;
+            MouseSensitivity = 1;
+            RenderScale = DefaultRenderScale;
+            _viewDistance = DefaultViewDistance;
+            _grassDrawDistance = DefaultGrassDrawDistance;
+            _groundItemDrawDistance = DefaultGroundItemDrawDistance;
+            _shadowDrawDistance = DefaultShadowDrawDistance;
+            _ambientOcclusionDistance = DefaultAmbientOcclusionDistance;
             NightBrightness = 1;
             MaxPawnTextureResolution = 1024;
             _mountainSimplification = 2;
@@ -327,6 +365,14 @@ namespace Recovery.Rim3D
             Check(list, "AmbientOcclusion", ref AmbientOcclusion);
             list.Label("Rim3D_SettingAmbientOcclusionIntensity".Translate(Mathf.RoundToInt(_ambientOcclusionIntensity * 100)));
             _ambientOcclusionIntensity = Mathf.Round(list.Slider(_ambientOcclusionIntensity, 0, 2) * 20) / 20;
+#if !UNITY_EDITOR
+            Check(list, "FullResolutionAmbientOcclusion", ref _fullResolutionAmbientOcclusion);
+            list.Label("Rim3D_SettingAmbientOcclusionDistance".Translate(_ambientOcclusionDistance));
+            _ambientOcclusionDistance = Mathf.RoundToInt(list.Slider(_ambientOcclusionDistance, 0, MaxDetailDrawDistance) / 5) * 5;
+            list.Label("Rim3D_SettingShadowDrawDistance".Translate(_shadowDrawDistance));
+            _shadowDrawDistance = Mathf.RoundToInt(list.Slider(_shadowDrawDistance, 0, MaxDetailDrawDistance) / 5) * 5;
+            Hint(list, "LightingDrawDistance");
+#endif
             Check(list, "SimpleWater", ref _simpleWater);
             Hint(list, "SimpleWater");
             Check(list, "PlantWind", ref _plantWind);
@@ -338,6 +384,14 @@ namespace Recovery.Rim3D
                 : "Rim3D_SettingViewDistanceUnlimited".Translate());
             _viewDistance = Mathf.Round(list.Slider(_viewDistance, 0, 1000) / 50) * 50;
             Hint(list, "ViewDistance");
+            if (OffscreenCameraRendering.SupportsChunkSubmission)
+            {
+                list.Label("Rim3D_SettingGrassDrawDistance".Translate(_grassDrawDistance));
+                _grassDrawDistance = Mathf.RoundToInt(list.Slider(_grassDrawDistance, 0, MaxDetailDrawDistance) / 5) * 5;
+                list.Label("Rim3D_SettingGroundItemDrawDistance".Translate(_groundItemDrawDistance));
+                _groundItemDrawDistance = Mathf.RoundToInt(list.Slider(_groundItemDrawDistance, 0, MaxDetailDrawDistance) / 5) * 5;
+                Hint(list, "DetailDrawDistance");
+            }
             list.Label("Rim3D_SettingMaxPawnTextureResolution".Translate(MaxPawnTextureResolution));
             MaxPawnTextureResolution = 1 << Mathf.RoundToInt(list.Slider(
                 Mathf.Log(MaxPawnTextureResolution, 2), 7, 12));
@@ -345,6 +399,14 @@ namespace Recovery.Rim3D
             Check(list, "DistantModelCards", ref _distantModelCards);
             list.Label("Rim3D_SettingModelCardDistance".Translate(Mathf.RoundToInt(_modelCardDistance)));
             _modelCardDistance = Mathf.Round(list.Slider(_modelCardDistance, 96, 240));
+            Check(list, "FixedTreeCards", ref _fixedTreeCards);
+            Hint(list, "FixedTreeCards");
+            if (!_fixedTreeCards)
+            {
+                list.Label("Rim3D_SettingTreeCardDistance".Translate(_treeCardDistance));
+                _treeCardDistance = Mathf.RoundToInt(list.Slider(_treeCardDistance, 0, 96) / 8) * 8;
+                Hint(list, "TreeCardDistance");
+            }
             Section(list, "Mountains");
             list.Label("Rim3D_SettingMountainSimplification".Translate(
                 ("Rim3D_MountainSimplification" + _mountainSimplification).Translate()));
@@ -443,8 +505,8 @@ namespace Recovery.Rim3D
             Check(list, "InvertMouseY", ref InvertMouseY);
             Section(list, "Actions");
             bool enabled = GUI.enabled;
-            bool canChangeLock = !Rim3DMultiplayer.Active || Rim3DMultiplayer.IsHost?.Invoke() == true;
-            bool pawnLock = canChangeLock ? _lockClientPawns : Rim3DMultiplayer.PawnLockEnabled?.Invoke() == true;
+            bool canChangeLock = !RimVisionMultiplayer.Active || RimVisionMultiplayer.IsHost?.Invoke() == true;
+            bool pawnLock = canChangeLock ? _lockClientPawns : RimVisionMultiplayer.PawnLockEnabled?.Invoke() == true;
             GUI.enabled = enabled && canChangeLock;
             Check(list, "LockClientPawns", ref pawnLock);
             if (canChangeLock) _lockClientPawns = pawnLock;
@@ -468,7 +530,7 @@ namespace Recovery.Rim3D
             Check(list, "Minigames", ref _minigames);
             Hint(list, "MinigameLocal");
             bool enabled = GUI.enabled;
-            bool canChangeRewards = !Rim3DMultiplayer.Active || Rim3DMultiplayer.IsHost?.Invoke() == true;
+            bool canChangeRewards = !RimVisionMultiplayer.Active || RimVisionMultiplayer.IsHost?.Invoke() == true;
             try
             {
                 GUI.enabled = enabled && canChangeRewards;

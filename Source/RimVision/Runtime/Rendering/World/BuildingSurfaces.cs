@@ -5,7 +5,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -33,6 +33,9 @@ namespace Recovery.Rim3D
             return new Vector2(uv.x * rotation.x - uv.y * rotation.y,
                 uv.x * rotation.y + uv.y * rotation.x) + Vector2.one * .5f;
         }
+
+        float SolidBuildingHeight(ThingDef def) => def.graphicData?.Linked == true || def.defName == "Vent"
+            ? SpatialCeilingHeight : 2f;
 
         void DrawWall(Geometry geometry, Vector3 center, float height, int faces, IntVec3 cell) => _worldGeometry.DrawWall(geometry, center, height, faces, cell);
 
@@ -270,13 +273,13 @@ namespace Recovery.Rim3D
                 if (_wallDamageMaterials.TryGetValue(source, out var material)) return material;
                 material = new Material(_view.ConvertMaterial(source, false))
                 { hideFlags = HideFlags.DontSave, renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent - 5 };
-                material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                material.SetFloat("_SrcBlend", ModAssets.BlendSrcAlpha);
+                material.SetFloat("_DstBlend", ModAssets.BlendOneMinusSrcAlpha);
                 material.SetFloat("_ZWrite", 0);
                 material.SetFloat("_Opaque", 1);
                 material.SetFloat("_Ghost", Mathf.Max(.0001f, material.color.a));
                 material.SetFloat("_WallBevel", 1);
-                material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Back);
+                material.SetFloat("_Cull", ModAssets.CullBack);
                 material.SetInt("_StencilWriteMask", 0);
                 material.SetOverrideTag("RenderType", "Transparent");
                 _view.materials.Add(material);
@@ -409,6 +412,77 @@ namespace Recovery.Rim3D
                 geometry.SetOutlineBounds(start, new Bounds(center + up * .5f, new Vector3(1, height, 1)));
             }
 
+            Material _windowGlassMaterial;
+            Material _windowFrameMaterial;
+
+            bool JoinsWindow(IntVec3 cell, CompWallWindow.Span span)
+            {
+                if (!cell.InBounds(_view.map) || _view.map.fogGrid.IsFogged(cell)) return false;
+                var wall = cell.GetEdifice(_view.map);
+                return wall != null && wall.def.defName == "Wall" && wall.Graphic is Graphic_Linked &&
+                    wall.TryGetComp<CompWallWindow>()?.Opening == span && _view.DrawSpatialThing(wall);
+            }
+
+            void DrawWindowWall(Geometry geometry, Vector3 center, float height, int faces, IntVec3 cell, CompWallWindow.Span span)
+            {
+                const float sill = .61f;
+                const float jamb = .08f;
+                float lintel = Mathf.Min(1.86f, height * .9f);
+                float openingBottom = Mathf.Min(sill, lintel * .5f);
+                float openingHeight = lintel - openingBottom;
+                bool eastWest = span == CompWallWindow.Span.EastWest;
+                var direction = eastWest ? IntVec3.East : IntVec3.North;
+                bool joinsNear = JoinsWindow(cell - direction, span);
+                bool joinsFar = JoinsWindow(cell + direction, span);
+                var axis = eastWest ? Vector3.right : Vector3.forward;
+                var across = Vector3.Cross(axis, Vector3.up);
+                var uv = new Rect(0, 0, 1, 1);
+                var bottom = center + Vector3.up * openingBottom;
+                var top = center + Vector3.up * lintel;
+
+                geometry.Box(center, new Vector3(1, openingBottom, 1), new Rect(0, 0, 1, openingBottom), uv, faces, false);
+                geometry.Box(top, new Vector3(1, height - lintel, 1), new Rect(0, lintel, 1, height - lintel), uv, faces, false);
+                int nearSide = eastWest ? 4 : 1;
+                int farSide = eastWest ? 8 : 2;
+                int frontBack = faces & ~(nearSide | farSide);
+                var jambSize = new Vector3(eastWest ? jamb : 1, openingHeight, eastWest ? 1 : jamb);
+                var jambOffset = axis * (.5f - jamb * .5f);
+                var jambUv = new Rect(0, openingBottom, 1, openingHeight);
+                if (!joinsNear)
+                    geometry.Box(bottom - jambOffset, jambSize, jambUv, uv, frontBack | (faces & nearSide) | farSide, false, false);
+                if (!joinsFar)
+                    geometry.Box(bottom + jambOffset, jambSize, jambUv, uv, frontBack | (faces & farSide) | nearSide, false, false);
+                var near = axis * (joinsNear ? .5f : .5f - jamb);
+                var far = axis * (joinsFar ? .5f : .5f - jamb);
+                var a = bottom - near;
+                var b = bottom + far;
+                var c = top + far;
+                var d = top - near;
+                var halfDepth = across * .5f;
+                geometry.Quad(d - halfDepth, c - halfDepth, c + halfDepth, d + halfDepth, Vector3.down,
+                    Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
+
+                if (_windowGlassMaterial == null)
+                {
+                    _windowGlassMaterial = NewMaterial(Texture2D.whiteTexture, new Color(.26f, .73f, .82f), true);
+                    _windowGlassMaterial.SetFloat("_SurfaceOpacity", .35f);
+                    _windowGlassMaterial.SetFloat("_SrcBlend", ModAssets.BlendSrcAlpha);
+                    _windowGlassMaterial.SetFloat("_DstBlend", ModAssets.BlendOneMinusSrcAlpha);
+                    _windowGlassMaterial.SetFloat("_ZWrite", 0);
+                    _windowGlassMaterial.SetInt("_StencilWriteMask", 0);
+                    _windowGlassMaterial.SetOverrideTag("RenderType", "Transparent");
+                    _windowGlassMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 1;
+                    _windowFrameMaterial = NewMaterial(Texture2D.whiteTexture, new Color(.22f, .27f, .30f), true);
+                }
+                _view.Batch(_windowGlassMaterial, center).Quad(a, d, c, b, -across,
+                    Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+                var frame = _view.Batch(_windowFrameMaterial, center);
+                frame.OutlineLine(a, b, .055f);
+                if (!joinsFar) frame.OutlineLine(b, c, .055f);
+                frame.OutlineLine(c, d, .055f);
+                if (!joinsNear) frame.OutlineLine(d, a, .055f);
+            }
+
             internal bool WallDoorNeighbor(IntVec3 cell) => cell.InBounds(_view.map) && cell.GetEdifice(_view.map) is Building_Door;
 
             internal void ApplyWoodSurface(Material material)
@@ -461,7 +535,7 @@ namespace Recovery.Rim3D
                 // excludes top-down bevels and neighboring atlas cells on vertical faces.
                 material.mainTextureOffset = tile.mainTextureOffset + tile.mainTextureScale * .125f;
                 material.mainTextureScale = tile.mainTextureScale * .75f;
-                material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Back);
+                material.SetFloat("_Cull", ModAssets.CullBack);
                 material.SetFloat("_SurfaceTile", 1);
                 material.SetFloat("_WallSurface", 1);
                 _view.materials.Add(material);
@@ -540,6 +614,50 @@ namespace Recovery.Rim3D
                 return null;
             }
 
+            static float DoorJambWidth(Building_Door door) => door.def.defName == "Autodoor" ? .11f : .07f;
+
+            static float DoorFrameDepth(Building_Door door) => door.def.defName == "Autodoor" ? .30f : .22f;
+
+            static float DoorOpeningWidth(Building_Door door) => door.def.size.x - 2 * (DoorJambWidth(door) + .012f);
+
+            internal static Bounds DoorJambBounds(Building_Door door, int side)
+            {
+                if (door.def.defName == "FenceGate")
+                    return new Bounds(new Vector3(side * (door.def.size.x * .5f - .06f), .30f, 0),
+                        new Vector3(.12f, .60f, .20f));
+                float width = DoorJambWidth(door);
+                return new Bounds(new Vector3(side * (door.def.size.x * .5f - width * .5f - .006f), .821f, 0),
+                    new Vector3(width, 1.618f, DoorFrameDepth(door)));
+            }
+
+            internal static Bounds DoorHeaderBounds(Building_Door door) =>
+                new Bounds(new Vector3(0, 1.67f, 0),
+                    new Vector3(DoorOpeningWidth(door), .06f, DoorFrameDepth(door)));
+
+            internal static Bounds DoorPanelBounds(Building_Door door)
+            {
+                float height = door.def.defName == "Autodoor" ? 1.46f : 1.59f;
+                return new Bounds(new Vector3(0, .015f + height * .5f, 0),
+                    new Vector3(DoorOpeningWidth(door) * .5f - .004f, height, .12f));
+            }
+
+            static float DoorPanelOffset(Building_Door door, float open) =>
+                DoorOpeningWidth(door) * .25f + open * door.def.size.x * .5f;
+
+            internal static float DoorPanelOffset(Building_Door door) =>
+                DoorPanelOffset(door, Mathf.SmoothStep(0, 1, DoorOpenFraction(door)));
+
+            static void AddDoorTrimBox(Geometry trim, Bounds bounds, Rect uv)
+            {
+                var min = bounds.min;
+                var max = bounds.max;
+                trim.Box(new Vector3(bounds.center.x, min.y, bounds.center.z), bounds.size, uv);
+                trim.Quad(min, new Vector3(max.x, min.y, min.z), new Vector3(max.x, min.y, max.z),
+                    new Vector3(min.x, min.y, max.z), Vector3.down,
+                    new Vector2(uv.xMin, uv.yMin), new Vector2(uv.xMax, uv.yMin),
+                    new Vector2(uv.xMax, uv.yMax), new Vector2(uv.xMin, uv.yMax));
+            }
+
             internal void CreateDoor(Building_Door door, Material source, Vector3 center)
             {
                 if (door.def.defName == "FenceGate")
@@ -556,12 +674,12 @@ namespace Recovery.Rim3D
                 var size = door.def.size;
                 float width = size.x;
                 bool automatic = door.def.defName == "Autodoor";
-                float frameDepth = automatic ? .30f : .22f;
-                float frameWidth = automatic ? .11f : .07f;
-                float openingWidth = width - 2 * (frameWidth + .012f);
-                float panelWidth = openingWidth * .5f - .004f;
-                float panelHeight = automatic ? 1.46f : 1.59f;
-                float panelDepth = .12f;
+                float frameDepth = DoorFrameDepth(door);
+                float frameWidth = DoorJambWidth(door);
+                float openingWidth = DoorOpeningWidth(door);
+                var panelBounds = DoorPanelBounds(door);
+                float panelWidth = panelBounds.size.x;
+                float panelHeight = panelBounds.size.y;
                 float handleDepth = .115f;
                 if (!_view.doorPanels.TryGetValue(source, out var panelMaterial))
                 {
@@ -575,20 +693,19 @@ namespace Recovery.Rim3D
                 if (_doorHardware == null) _doorHardware = _view.NewMaterial(Texture2D.whiteTexture, new Color(.25f,.29f,.32f), true);
                 var trim = new Geometry();
                 // Separate joined solids: no overlapping top faces or faces shared with adjacent doors/walls.
-                trim.Box(new Vector3(-width * .5f + frameWidth * .5f + .006f, .012f, 0),
-                    new Vector3(frameWidth, 1.618f, frameDepth), new Rect(0,0,1,1));
-                trim.Box(new Vector3(width * .5f - frameWidth * .5f - .006f, .012f, 0),
-                    new Vector3(frameWidth, 1.618f, frameDepth), new Rect(0,0,1,1));
-                trim.Box(new Vector3(0, 1.64f, 0), new Vector3(openingWidth, .06f, frameDepth), new Rect(0,0,1,1));
+                var trimUv = new Rect(0, 0, 1, 1);
+                AddDoorTrimBox(trim, DoorJambBounds(door, -1), trimUv);
+                AddDoorTrimBox(trim, DoorJambBounds(door, 1), trimUv);
+                AddDoorTrimBox(trim, DoorHeaderBounds(door), trimUv);
                 _view.CreateMesh(automatic ? _doorHardware : _view.BuildingSideMaterial(source), trim, "Door trim");
                 // Two rigid sliding panels follow the native opening percentage, without scaling UVs.
                 for (int side = -1; side <= 1; side += 2)
                 {
                     var geometry = new Geometry();
-                    geometry.Box(new Vector3(0, .015f, 0), new Vector3(panelWidth, panelHeight, panelDepth),
+                    geometry.Box(new Vector3(0, panelBounds.min.y, 0), panelBounds.size,
                         new Rect(0,0,panelWidth,panelHeight));
                     var panel = _view.CreateMesh(panelMaterial, geometry, "Sliding panel").transform;
-                    panel.localPosition = new Vector3(side * openingWidth * .25f, 0, 0);
+                    panel.localPosition = new Vector3(side * DoorPanelOffset(door, 0), 0, 0);
                     _view.geometryParent = panel;
                     var handle = new Geometry();
                     if (automatic)
@@ -634,21 +751,23 @@ namespace Recovery.Rim3D
                 var sideDirection = door.Rotation.AsInt % 2 == 0 ? IntVec3.East : IntVec3.North;
                 var leftWall = _view.DoorSideWall(door, sideDirection);
                 var rightWall = _view.DoorSideWall(door, new IntVec3(-sideDirection.x, 0, -sideDirection.z));
-                if (leftWall != null && rightWall != null)
+                const float lintelBottom = 1.72f;
+                float lintelHeight = _view.SpatialCeilingHeight - lintelBottom;
+                if (leftWall != null && rightWall != null && lintelHeight > 0)
                 {
                     var wallGraphic = leftWall.Graphic;
                     var lintelMaterial = wallGraphic is Graphic_Linked linked
                         ? _view.LinkedBuildingMaterial(linked.SubGraphic.MatSingleFor(leftWall))
                         : _view.BuildingSideMaterial(source);
                     var lintel = new Geometry();
-                    lintel.Box(new Vector3(0, 1.72f, 0), new Vector3(width, .28f, size.z),
-                        new Rect(0, 0, width, .28f), new Rect(0, 0, width, size.z), 3, false);
+                    lintel.Box(new Vector3(0, lintelBottom, 0), new Vector3(width, lintelHeight, size.z),
+                        new Rect(0, 0, width, lintelHeight), new Rect(0, 0, width, size.z), 3, false);
                     // Box omits the bottom; the lintel is visible from underneath.
                     float halfWidth = width * .5f, halfDepth = size.z * .5f;
-                    lintel.Quad(new Vector3(-halfWidth, 1.72f, -halfDepth),
-                        new Vector3(halfWidth, 1.72f, -halfDepth),
-                        new Vector3(halfWidth, 1.72f, halfDepth),
-                        new Vector3(-halfWidth, 1.72f, halfDepth), Vector3.down,
+                    lintel.Quad(new Vector3(-halfWidth, lintelBottom, -halfDepth),
+                        new Vector3(halfWidth, lintelBottom, -halfDepth),
+                        new Vector3(halfWidth, lintelBottom, halfDepth),
+                        new Vector3(-halfWidth, lintelBottom, halfDepth), Vector3.down,
                         Vector2.zero, new Vector2(width, 0),
                         new Vector2(width, size.z), new Vector2(0, size.z));
                     // Append after the panels to preserve their animation indices.
@@ -660,18 +779,16 @@ namespace Recovery.Rim3D
 
             internal void AnimateDoor(Building_Door door, Transform frame)
             {
-                float width = door.def.size.x;
-                float open = Mathf.SmoothStep(0, 1, DoorOpenFraction(door));
                 if (door.def.defName == "FenceGate")
                 {
+                    float open = Mathf.SmoothStep(0, 1, DoorOpenFraction(door));
                     frame.GetChild(1).localRotation = Quaternion.Euler(0, -90f * open, 0);
                     return;
                 }
                 // Child zero is the trim; remaining children are rigid panels.
-                float frameWidth = door.def.defName == "Autodoor" ? .11f : .07f;
-                float openingWidth = width - 2 * (frameWidth + .012f);
+                float offset = DoorPanelOffset(door);
                 for (int i = 1; i <= 2; i++)
-                    frame.GetChild(i).localPosition = new Vector3((i == 1 ? -1 : 1) * (openingWidth * .25f + open * width * .5f), 0, 0);
+                    frame.GetChild(i).localPosition = new Vector3(i == 1 ? -offset : offset, 0, 0);
             }
 
             internal void CreateFenceGate(Building_Door door, Material source, Vector3 center)
@@ -696,8 +813,7 @@ namespace Recovery.Rim3D
                 }
                 var posts = new Geometry();
                 for (int side = -1; side <= 1; side += 2)
-                    posts.Box(new Vector3(side * (width * .5f - .06f), 0, 0),
-                        new Vector3(.12f, .6f, .20f), new Rect(0, 0, .12f, .6f));
+                    AddDoorTrimBox(posts, DoorJambBounds(door, side), new Rect(0, 0, .12f, .6f));
                 _view.CreateMesh(material, posts, "Gate posts");
                 var geometry = new Geometry();
                 foreach (float height in new[] { .20f, .40f })

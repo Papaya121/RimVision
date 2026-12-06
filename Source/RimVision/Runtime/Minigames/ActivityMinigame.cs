@@ -1,7 +1,7 @@
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     abstract class ActivityMinigame : WorkMinigame
     {
@@ -77,18 +77,6 @@ namespace Recovery.Rim3D
         {
             Widgets.DrawBoxSolid(rect, new Color(.07f, .1f, .12f));
             Widgets.DrawBoxSolid(new Rect(rect.x, rect.y, rect.width * Mathf.Clamp01(fill), rect.height), tint);
-        }
-
-        protected static void Stroke(Vector2 start, Vector2 end, Color tint, float width = 3)
-        {
-            var matrix = GUI.matrix;
-            try
-            {
-                var delta = end - start;
-                GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, start);
-                Widgets.DrawBoxSolid(new Rect(start.x, start.y - width / 2, delta.magnitude, width), tint);
-            }
-            finally { GUI.matrix = matrix; }
         }
 
         protected static Vector2 Point(Rect rect, Vector2 normalized) =>

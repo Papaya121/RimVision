@@ -20,3 +20,5 @@ Tools/Blender/dist/
 !/README.md
 /.shader-build/
 /start.bat
+/RimWorldPath.txt
+/.dotnet

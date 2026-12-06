@@ -1,11 +1,11 @@
 ﻿using Multiplayer.API;
 using RimWorld;
-using Recovery.Rim3D;
-using Recovery.Rim3D.API;
+using RimVision;
+using RimVision.API;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.Multiplayer
+namespace RimVision.Multiplayer
 {
     // Keep synchronized methods below nine arguments: Harmony's Mono invoker
     // fails emitting short integer operands for the old eleven-argument Input.
@@ -29,14 +29,14 @@ namespace Recovery.Rim3D.Multiplayer
         public static void OverviewPlace(Map map, BuildableDef def, ThingDef stuff, IntVec3 cell, Rot4 rotation)
         {
             if (!Executing || map == null) return;
-            using (Rim3DMultiplayer.EnterSimulation())
+            using (RimVisionMultiplayer.EnterSimulation())
                 MapView.ExecuteOverviewPlacement(map, def, stuff, cell, rotation);
         }
 
         public static void PrepareNeighborMaps(Map source)
         {
             if (!Executing || Current.Game == null) return;
-            using (Rim3DMultiplayer.EnterSimulation())
+            using (RimVisionMultiplayer.EnterSimulation())
                 Current.Game.GetComponent<NeighborMaps>().Prepare(source);
         }
         public static void SetShootWhileRunning(bool allowed)
@@ -52,7 +52,7 @@ namespace Recovery.Rim3D.Multiplayer
         public static void MinigameReward(Pawn pawn, string owner, string token, int jobId, int toilIndex, int milestone)
         {
             if (!Executing || Current.Game == null || !Session(pawn, owner, token, out var session)) return;
-            using (Rim3DMultiplayer.EnterSimulation())
+            using (RimVisionMultiplayer.EnterSimulation())
                 Current.Game.GetComponent<WorkMinigameRewards>().Apply(session.Controller, jobId, toilIndex, milestone);
         }
         public static void SetMinigameMultiplier(int kind, float multiplier)
@@ -103,7 +103,7 @@ namespace Recovery.Rim3D.Multiplayer
         {
             if (!Executing) return;
             bool accepted = false;
-            Rim3DMultiplayer.Simulate(() =>
+            RimVisionMultiplayer.Simulate(() =>
             {
                 if (RimVisionControl.MapFor(pawn) != null) accepted = RimVisionControl.MapFor(pawn).GetComponent<ControlSessions>().Claim(pawn, owner, token);
             });
@@ -112,7 +112,7 @@ namespace Recovery.Rim3D.Multiplayer
         public static void Release(Pawn pawn, string owner, string token)
         {
             if (!Executing) return;
-            Rim3DMultiplayer.Simulate(() => RimVisionControl.MapFor(pawn)?.GetComponent<ControlSessions>().Release(pawn, owner, token));
+            RimVisionMultiplayer.Simulate(() => RimVisionControl.MapFor(pawn)?.GetComponent<ControlSessions>().Release(pawn, owner, token));
         }
         public static void Input(Pawn pawn, string owner, string token, ControlInput input)
         {
@@ -129,7 +129,7 @@ namespace Recovery.Rim3D.Multiplayer
             session.BlockAutomaticPawnSwitch = input.BlockAutomaticPawnSwitch;
             session.InputUntil = Find.TickManager.TicksGame + 120;
             if (x != 0 || z != 0) session.View.CancelSimulationConstruction();
-            using (Rim3DMultiplayer.EnterSimulation())
+            using (RimVisionMultiplayer.EnterSimulation())
             {
                 session.Controller.Sneaking = sneaking;
                 session.Controller.Sprinting = sprinting;
@@ -152,12 +152,12 @@ namespace Recovery.Rim3D.Multiplayer
             session.Vertical = Mathf.Clamp(vertical, -1, 1);
             session.LookYaw = Mathf.Repeat(lookYaw, 360); session.LookPitch = Mathf.Clamp(lookPitch, -89.9f, 89.9f);
             session.ExtendedLook = extendedLook;
-            using (Rim3DMultiplayer.EnterSimulation()) session.Controller.SetNativeAxes(session.Vertical, session.LookPitch, session.LookYaw);
+            using (RimVisionMultiplayer.EnterSimulation()) session.Controller.SetNativeAxes(session.Vertical, session.LookPitch, session.LookYaw);
         }
         public static void Combat(Pawn pawn, string owner, string token, bool enabled)
         {
             if (!Executing) return;
-            if (Session(pawn, owner, token, out var session)) Rim3DMultiplayer.Simulate(() =>
+            if (Session(pawn, owner, token, out var session)) RimVisionMultiplayer.Simulate(() =>
             {
                 session.View.CancelSimulationConstruction();
                 session.View.CancelSynchronizedManualFire();
@@ -169,23 +169,23 @@ namespace Recovery.Rim3D.Multiplayer
         public static void Cancel(Pawn pawn, string owner, string token)
         {
             if (!Executing) return;
-            if (Session(pawn, owner, token, out var session)) Rim3DMultiplayer.Simulate(() =>
+            if (Session(pawn, owner, token, out var session)) RimVisionMultiplayer.Simulate(() =>
             {
                 session.View.CancelSimulationConstruction();
                 session.View.CancelSynchronizedManualFire();
                 session.Controller.ReturnToManual();
             });
         }
-        public static void Action(Pawn pawn, string owner, string token, Rim3DCommand command)
+        public static void Action(Pawn pawn, string owner, string token, RimVisionCommand command)
         {
             if (!Executing) return;
             if (command == null || !Session(pawn, owner, token, out var session)) return;
-            Rim3DMultiplayer.Simulate(() => session.View.ExecuteSynchronized(command));
+            RimVisionMultiplayer.Simulate(() => session.View.ExecuteSynchronized(command));
         }
         public static void CombatInput(Pawn pawn, string owner, string token, RimVisionCombatInputCommand command)
         {
             if (!Executing || command == null || !Session(pawn, owner, token, out var session)) return;
-            using (Rim3DMultiplayer.EnterSimulation()) session.View.ExecuteCombatInput(command);
+            using (RimVisionMultiplayer.EnterSimulation()) session.View.ExecuteCombatInput(command);
         }
         public static void ApiContract(Pawn pawn, string owner, string token, string fingerprint)
         {
@@ -198,13 +198,13 @@ namespace Recovery.Rim3D.Multiplayer
             bool success = false;
             string reason = null;
             if (Session(pawn, owner, token, out var session))
-                using (Rim3DMultiplayer.EnterSimulation()) success = session.View.ExecuteApiRequest(command, out reason, notification => Adapter.ApiJobResult(pawn, owner, token, notification));
+                using (RimVisionMultiplayer.EnterSimulation()) success = session.View.ExecuteApiRequest(command, out reason, notification => Adapter.ApiJobResult(pawn, owner, token, notification));
             Adapter.ApiRequestResult(pawn, owner, token, command.RequestId, success, reason);
         }
         public static void LayerAction(Pawn pawn, string owner, string token, string id, Map targetMap, Thing target, IntVec3 cell, int value)
         {
             if (!Executing || !Session(pawn, owner, token, out var session)) return;
-            using (Rim3DMultiplayer.EnterSimulation())
+            using (RimVisionMultiplayer.EnterSimulation())
                 session.View.ExecuteLayerAction(id, targetMap, target, cell, value);
         }
         static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);

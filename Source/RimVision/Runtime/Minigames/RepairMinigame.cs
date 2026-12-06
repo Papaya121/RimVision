@@ -1,7 +1,7 @@
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     sealed class RepairMinigame : ActivityMinigame
     {
@@ -39,7 +39,7 @@ namespace Recovery.Rim3D
                 Widgets.DrawBoxSolid(tile, i == _selected ? new Color(.25f, .35f, .36f) : new Color(.09f, .15f, .17f));
                 var tint = _faults[i] == 0 ? new Color(.3f, .6f, .48f) : _faults[i] == 1 ? new Color(.9f, .45f, .35f) :
                     _faults[i] == 2 ? new Color(.9f, .72f, .35f) : new Color(.4f, .7f, .95f);
-                Stroke(new Vector2(tile.x + 4, tile.center.y), new Vector2(tile.xMax - 4, tile.center.y), tint, 3);
+                Widgets.DrawLine(new Vector2(tile.x + 4, tile.center.y), new Vector2(tile.xMax - 4, tile.center.y), tint, 3);
                 Widgets.DrawBoxSolid(new Rect(tile.center.x - 11, tile.center.y - 10, 22, 20), new Color(.055f, .09f, .1f));
                 Widgets.Label(tile, _faults[i] == 0 ? "•" : _faults[i].ToString());
                 if (CanPlay && GUI.enabled && Widgets.ButtonInvisible(tile)) _selected = i;

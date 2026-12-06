@@ -1,5 +1,10 @@
 <Project>
   <PropertyGroup>
-    <GameRoot Condition="'$(GameRoot)' == ''">D:/SteamLibrary/steamapps/common/RimWorld</GameRoot>
+    <GameRoot Condition="'$(GameRoot)' == '' and Exists('$(MSBuildThisFileDirectory)../RimWorldPath.txt')">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../RimWorldPath.txt').Trim())</GameRoot>
+    <HarmonyPath Condition="'$(HarmonyPath)' == ''">$(GameRoot)/Mods/HarmonyMod/1.7/Assemblies/0Harmony.dll</HarmonyPath>
   </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="UnityStubs"><HintPath>$(GameRoot)/UnityStubs.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Waylith"><HintPath>$(GameRoot)/Waylith.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
 </Project>

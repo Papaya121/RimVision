@@ -3,10 +3,10 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     // Optional adapter: no Multiplayer assemblies are required by RimVision itself.
-    public static class Rim3DMultiplayer
+    public static class RimVisionMultiplayer
     {
         public static Func<bool> IsActive;
         public static Func<bool> NativeSimulation;
@@ -17,7 +17,7 @@ namespace Recovery.Rim3D
         public static Action<PawnControl, Vector2, float> Move;
         public static Action<PawnControl, bool> Combat;
         public static Action<PawnControl> Cancel;
-        public static Action<MapView, Rim3DCommand> Send;
+        public static Action<MapView, RimVisionCommand> Send;
         public static Action<PawnControl, string, Map, Thing, IntVec3, int> SendLayerAction;
         public static Action<PawnControl, RimVisionApiRequestCommand> SendApiRequest;
         public static Action<PawnControl, RimVisionCombatInputCommand> SendCombatInput;
@@ -69,17 +69,17 @@ namespace Recovery.Rim3D
             ? GetPosition?.Invoke(pawn) ?? pawn.Position.ToVector3Shifted() : pawn.DrawPos;
     }
 
-    public enum Rim3DAction
+    public enum RimVisionAction
     {
         Interact, Work, Designate, Equip, Build, Melee, Take, Drop, Store,
         TakeInventory, DropInventory, DropWeapon, Swap, Deposit, Ingest,
         BillWork, AddBill, Place, CancelPlan, Fire, BuildRoof, RemoveRoof, UseHeldItem, RemoveApparel, Arrest, Tend, Zone,
-        CancelConstruction, MergeInventory, ReplacePlan, ClaimBuilding, FireControl, Reinstall
+        CancelConstruction, MergeInventory, ReplacePlan, ClaimBuilding, FireControl, Reinstall, MakeWallWindow
     }
 
-    public sealed class Rim3DCommand
+    public sealed class RimVisionCommand
     {
-        public Rim3DAction Action;
+        public RimVisionAction Action;
         public Thing Target;
         public IntVec3 Cell = IntVec3.Invalid;
         public int Count;
@@ -127,22 +127,22 @@ namespace Recovery.Rim3D
             controller.ItemNotice = SayFloatingItem;
         }
 
-        bool SyncAction(Rim3DAction action, Thing target = null, int count = 0, string kind = null)
+        bool SyncAction(RimVisionAction action, Thing target = null, int count = 0, string kind = null)
         {
-            if (!Rim3DMultiplayer.LocalInput) return false;
-            Rim3DMultiplayer.Send?.Invoke(this, new Rim3DCommand
+            if (!RimVisionMultiplayer.LocalInput) return false;
+            RimVisionMultiplayer.Send?.Invoke(this, new RimVisionCommand
             {
                 Action = action, Target = target ?? aimedThing, Cell = aimedCell, Count = count, Kind = kind
             });
             return true;
         }
 
-        public void ExecuteSynchronized(Rim3DCommand command) => _synchronizedActions.ExecuteSynchronized(command);
+        public void ExecuteSynchronized(RimVisionCommand command) => _synchronizedActions.ExecuteSynchronized(command);
 
         public void SimulationTick()
         {
-            if (Rim3DMultiplayer.Simulating) TickNativeCombatInput();
-            if (Rim3DMultiplayer.Simulating && controller.Active)
+            if (RimVisionMultiplayer.Simulating) TickNativeCombatInput();
+            if (RimVisionMultiplayer.Simulating && controller.Active)
             {
                 TickSynchronizedManualFire();
                 ContinueConstruction();
@@ -175,10 +175,10 @@ namespace Recovery.Rim3D
 
         void AddFPVBill(Building_WorkTable table, RecipeDef recipe, Precept_ThingStyle style, bool startWork)
         {
-            if (Rim3DMultiplayer.LocalInput)
+            if (RimVisionMultiplayer.LocalInput)
             {
-                Rim3DMultiplayer.Send?.Invoke(this, new Rim3DCommand
-                { Action = Rim3DAction.AddBill, Target = table, Recipe = recipe, Style = style, StartWork = startWork });
+                RimVisionMultiplayer.Send?.Invoke(this, new RimVisionCommand
+                { Action = RimVisionAction.AddBill, Target = table, Recipe = recipe, Style = style, StartWork = startWork });
                 return;
             }
             if (recipe == null || table == null || !table.Spawned || table.Map != map ||
@@ -207,22 +207,23 @@ namespace Recovery.Rim3D
                 _view = view;
             }
 
-            internal void ExecuteSynchronized(Rim3DCommand command)
+            internal void ExecuteSynchronized(RimVisionCommand command)
             {
-                if (!Rim3DMultiplayer.Simulating || !_view.controller.Active) return;
+                if (!RimVisionMultiplayer.Simulating || !_view.controller.Active) return;
                 if (command.Target != null && (command.Target.Destroyed ||
                     (command.Target.Spawned && command.Target.Map != _view.map))) return;
                 _view.aimedThing = command.Target;
                 _view.aimedCell = command.Cell;
                 switch (command.Action)
                 {
-                    case Rim3DAction.Reinstall: _view.PlaceFPVReinstall(command.Target, command.Cell, command.Rotation); break;
-                    case Rim3DAction.CancelConstruction: _view.CancelSimulationConstruction(); break;
-                    case Rim3DAction.Interact: _view.InteractFPV(); break;
-                    case Rim3DAction.ClaimBuilding: _view.ClaimFPVBuilding(); break;
-                    case Rim3DAction.Arrest: _view.ArrestFPV(command.Target as Pawn); break;
-                    case Rim3DAction.Tend: _view.TendFPV(command.Target as Pawn); break;
-                    case Rim3DAction.Work:
+                    case RimVisionAction.Reinstall: _view.PlaceFPVReinstall(command.Target, command.Cell, command.Rotation); break;
+                    case RimVisionAction.MakeWallWindow: _view._workActions.MakeWallWindow(command.Target); break;
+                    case RimVisionAction.CancelConstruction: _view.CancelSimulationConstruction(); break;
+                    case RimVisionAction.Interact: _view.InteractFPV(); break;
+                    case RimVisionAction.ClaimBuilding: _view.ClaimFPVBuilding(); break;
+                    case RimVisionAction.Arrest: _view.ArrestFPV(command.Target as Pawn); break;
+                    case RimVisionAction.Tend: _view.TendFPV(command.Target as Pawn); break;
+                    case RimVisionAction.Work:
                         if (command.Kind != null && command.Kind.StartsWith(API.RimVisionApi.CommandPrefix, StringComparison.Ordinal))
                             _view.ExecuteExtensionAction(command.Kind.Substring(API.RimVisionApi.CommandPrefix.Length), command.Target, command.Cell, command.Count);
                         else if (command.Kind == "MortarTarget")
@@ -233,42 +234,42 @@ namespace Recovery.Rim3D
                             _view._workActions.Sow(command.Cell, command.Count, command.Kind == "StopSow");
                         else _view.WorkOnTarget(command.Kind);
                         break;
-                    case Rim3DAction.Designate:
+                    case RimVisionAction.Designate:
                         _view.DesignateAndWork(command.Kind == "Mine" ? (Designator)new Designator_Mine() :
                             command.Kind == "SmoothWall" ? new Designator_SmoothWalls() :
                             command.Kind == "Deconstruct" ? new Designator_Deconstruct() :
                             command.Kind == "Harvest" ? new Designator_PlantsHarvest() : new Designator_PlantsCut(), command.Kind);
                         break;
-                    case Rim3DAction.Equip: _view.EquipFPVWeapon(); break;
-                    case Rim3DAction.Build: _view.BeginConstruction(command.Target); break;
-                    case Rim3DAction.Melee: _view.MeleeFPV(); break;
-                    case Rim3DAction.Take:
+                    case RimVisionAction.Equip: _view.EquipFPVWeapon(); break;
+                    case RimVisionAction.Build: _view.BeginConstruction(command.Target); break;
+                    case RimVisionAction.Melee: _view.MeleeFPV(); break;
+                    case RimVisionAction.Take:
                         if (command.Kind == "Storage") _view._carryActions.TakeStoredItem(command.Target, command.Count);
                         else _view.TakeFPVCarry(command.Target, command.Count);
                         break;
-                    case Rim3DAction.Drop:
+                    case RimVisionAction.Drop:
                         // A delayed/repeated command must not drop a different item.
                         if (command.Target == null || _view.controller.Pawn?.carryTracker?.CarriedThing == command.Target)
                             _view.DropFPVCarry(command.Cell);
                         break;
-                    case Rim3DAction.Store: _view.StoreFPVCarry(); break;
-                    case Rim3DAction.MergeInventory: _view.MergeFPVInventory(); break;
-                    case Rim3DAction.TakeInventory: _view.TakeInventoryItem(command.Target); break;
-                    case Rim3DAction.DropInventory: _view.DropInventoryItem(command.Target); break;
-                    case Rim3DAction.RemoveApparel: _view.RemoveFPVApparel(command.Target); break;
-                    case Rim3DAction.DropWeapon: _view.DropEquippedFPVWeapon(); break;
-                    case Rim3DAction.Swap: _view.SwapHandsAndEquipment(); break;
-                    case Rim3DAction.Deposit: _view.DepositFPVResource(command.Target); break;
-                    case Rim3DAction.Ingest: _view.IngestFPV(command.Target); break;
-                    case Rim3DAction.UseHeldItem: _view.ExecuteHeldItemAction(command.Target, command.Count); break;
-                    case Rim3DAction.BillWork:
+                    case RimVisionAction.Store: _view.StoreFPVCarry(); break;
+                    case RimVisionAction.MergeInventory: _view.MergeFPVInventory(); break;
+                    case RimVisionAction.TakeInventory: _view.TakeInventoryItem(command.Target); break;
+                    case RimVisionAction.DropInventory: _view.DropInventoryItem(command.Target); break;
+                    case RimVisionAction.RemoveApparel: _view.RemoveFPVApparel(command.Target); break;
+                    case RimVisionAction.DropWeapon: _view.DropEquippedFPVWeapon(); break;
+                    case RimVisionAction.Swap: _view.SwapHandsAndEquipment(); break;
+                    case RimVisionAction.Deposit: _view.DepositFPVResource(command.Target); break;
+                    case RimVisionAction.Ingest: _view.IngestFPV(command.Target); break;
+                    case RimVisionAction.UseHeldItem: _view.ExecuteHeldItemAction(command.Target, command.Count); break;
+                    case RimVisionAction.BillWork:
                         if (command.Target is Building_WorkTable table) _view.StartFPVBillWork(table);
                         break;
-                    case Rim3DAction.AddBill:
+                    case RimVisionAction.AddBill:
                         if (command.Target is Building_WorkTable billTable)
                             _view.AddFPVBill(billTable, command.Recipe, command.Style, command.StartWork);
                         break;
-                    case Rim3DAction.Place:
+                    case RimVisionAction.Place:
                         if (command.BuildDef == null || !command.BuildDef.BuildableByPlayer ||
                             !command.Cell.InBounds(_view.map) || _view.map.fogGrid.IsFogged(command.Cell)) break;
                         var tool = new FPVBuildDesignator(command.BuildDef) { isOrder = true };
@@ -280,16 +281,16 @@ namespace Recovery.Rim3D
                         }
                         if (tool.CanDesignateCell(command.Cell).Accepted) tool.DesignateSingleCell(command.Cell);
                         break;
-                    case Rim3DAction.CancelPlan: _view.CancelFPVPlan(); break;
-                    case Rim3DAction.ReplacePlan:
+                    case RimVisionAction.CancelPlan: _view.CancelFPVPlan(); break;
+                    case RimVisionAction.ReplacePlan:
                         _view.ReplaceFPVBlueprint(command.Target as Blueprint_Build, command.BuildDef, command.Stuff, command.Rotation);
                         break;
-                    case Rim3DAction.Fire: _view.FireManualBullet(command.Origin, command.Direction, command.Cell, command.Count, command.StartWork,
+                    case RimVisionAction.Fire: _view.FireManualBullet(command.Origin, command.Direction, command.Cell, command.Count, command.StartWork,
                         command.Target as Pawn, command.AimPawnHeight); break;
-                    case Rim3DAction.FireControl: _view.ReceiveManualFireControl(command); break;
-                    case Rim3DAction.BuildRoof: _view.BuildFPVRoof(command.Cell, command.Count == 1); break;
-                    case Rim3DAction.RemoveRoof: _view.RemoveFPVRoof(command.Cell); break;
-                    case Rim3DAction.Zone:
+                    case RimVisionAction.FireControl: _view.ReceiveManualFireControl(command); break;
+                    case RimVisionAction.BuildRoof: _view.BuildFPVRoof(command.Cell, command.Count == 1); break;
+                    case RimVisionAction.RemoveRoof: _view.RemoveFPVRoof(command.Cell); break;
+                    case RimVisionAction.Zone:
                         _view.ApplyZoneRectangle(command.Kind, command.Cell, command.Origin.ToIntVec3(), command.Count != 0);
                         break;
                 }

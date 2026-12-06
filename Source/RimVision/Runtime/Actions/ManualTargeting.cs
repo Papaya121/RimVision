@@ -4,7 +4,7 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -68,7 +68,7 @@ namespace Recovery.Rim3D
                     return;
                 }
                 source.OrderForceTarget(target);
-                if (!Rim3DMultiplayer.Active && ControlledPawn.CurJob?.verbToUse == cast)
+                if (!RimVisionMultiplayer.Active && ControlledPawn.CurJob?.verbToUse == cast)
                     controller.FollowNativeJob(ControlledPawn.CurJob);
                 Find.Targeter.StopTargeting();
                 return;

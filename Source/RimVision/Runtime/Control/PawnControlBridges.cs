@@ -3,7 +3,7 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class PawnControl
     {
@@ -13,7 +13,7 @@ namespace Recovery.Rim3D
         float _nativeVertical, _nativePitch, _nativeLookYaw;
         public void SetNativeAxes(float vertical, float pitch, float lookYaw)
         {
-            if (Rim3DMultiplayer.LocalInput || !API.RimVisionControl.Finite(vertical) || !API.RimVisionControl.Finite(pitch) || !API.RimVisionControl.Finite(lookYaw)) return;
+            if (RimVisionMultiplayer.LocalInput || !API.RimVisionControl.Finite(vertical) || !API.RimVisionControl.Finite(pitch) || !API.RimVisionControl.Finite(lookYaw)) return;
             _nativeVertical = Mathf.Clamp(vertical, -1, 1); _nativePitch = Mathf.Clamp(pitch, -89.9f, 89.9f); _nativeLookYaw = Mathf.Repeat(lookYaw, 360);
         }
         public bool HasNativeControl => API.RimVisionControl.Resolve(Pawn).Selected;
@@ -30,7 +30,7 @@ namespace Recovery.Rim3D
 
         void RefreshNativeControl(API.RimVisionControlChange reason = API.RimVisionControlChange.Changed)
         {
-            if (presentationOnly || Rim3DMultiplayer.LocalInput) return;
+            if (presentationOnly || RimVisionMultiplayer.LocalInput) return;
             bool restoring = _restoreNativeControl;
             _restoreNativeControl = false;
             var next = API.RimVisionControl.Resolve(Pawn);

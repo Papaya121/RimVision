@@ -1,8 +1,9 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -26,31 +27,55 @@ namespace Recovery.Rim3D
 
         sealed partial class WorldGeometry
         {
-            bool _lastSimpleWater = Rim3DSettings.Current.SimpleWater;
+            const float WaterSurfaceHeight = .005f;
+            const float WaterWaveHeight = .09f;
+            const int WaterRenderQueue = (int)RenderQueue.Transparent - 1;
+
+            bool _lastSimpleWater = RimVisionSettings.Current.SimpleWater;
 
             void UpdateWaterSettings()
             {
-                bool simple = Rim3DSettings.Current.SimpleWater;
+                bool simple = RimVisionSettings.Current.SimpleWater;
                 if (_lastSimpleWater == simple) return;
                 _lastSimpleWater = simple;
                 foreach (var material in _view.terrainMaterials.Values)
                 {
-                    if (!material.HasProperty("_WaveHeight")) continue;
-                    if (simple) material.EnableKeyword("RIM3D_SIMPLE_WATER");
-                    else material.DisableKeyword("RIM3D_SIMPLE_WATER");
+                    if (IsWaterSurface(material)) ApplyWaterQuality(material, simple);
                 }
                 foreach (var key in _view.chunkRoots.Keys) _view.dirtyChunks.Add(key);
             }
 
+            static bool IsWaterSurface(Material material) =>
+                material.shader.name is ModAssets.WaterShaderName or ModAssets.SimpleWaterShaderName;
+
+            static void ApplyWaterQuality(Material material, bool simple)
+            {
+#if UNITY_EDITOR
+                if (simple) material.EnableKeyword("RIM3D_SIMPLE_WATER");
+                else material.DisableKeyword("RIM3D_SIMPLE_WATER");
+#else
+                material.shader = ModAssets.LoadShader(simple ? "Rim3D/SimpleWater" : "Rim3D/Water");
+#endif
+            }
+
             void BuildWaterSurface(Geometry geometry, int x0, int z0, int x1, int z1)
             {
+                if (RimVisionSettings.Current.SimpleWater)
+                {
+                    geometry.Quad(
+                        new Vector3(x0, WaterSurfaceHeight, z0), new Vector3(x0, WaterSurfaceHeight, z1),
+                        new Vector3(x1, WaterSurfaceHeight, z1), new Vector3(x1, WaterSurfaceHeight, z0), Vector3.up,
+                        new Vector2(x0 / 8f, z0 / 8f), new Vector2(x0 / 8f, z1 / 8f),
+                        new Vector2(x1 / 8f, z1 / 8f), new Vector2(x1 / 8f, z0 / 8f));
+                    return;
+                }
                 int columns = (x1 - x0) * 2 + 1;
                 int rows = (z1 - z0) * 2 + 1;
                 int start = geometry.Vertices.Count;
                 for (int z = 0; z < rows; z++)
                 for (int x = 0; x < columns; x++)
                 {
-                    var position = new Vector3(x0 + x * .5f, 0, z0 + z * .5f);
+                    var position = new Vector3(x0 + x * .5f, WaterSurfaceHeight, z0 + z * .5f);
                     geometry.Vertices.Add(position);
                     geometry.Normals.Add(Vector3.up);
                     geometry.Uvs.Add(new Vector2(position.x / 8f, position.z / 8f));
@@ -98,8 +123,8 @@ namespace Recovery.Rim3D
                         _view.terrainMaterials.Add(shore, material);
                     }
                     _view.Batch(material, new Vector3(x, 0, z)).Quad(
-                        new Vector3(x, -.01f, z), new Vector3(x, -.01f, z + 1),
-                        new Vector3(x + 1, -.01f, z + 1), new Vector3(x + 1, -.01f, z), Vector3.up,
+                        new Vector3(x, 0, z), new Vector3(x, 0, z + 1),
+                        new Vector3(x + 1, 0, z + 1), new Vector3(x + 1, 0, z), Vector3.up,
                         new Vector2(x / 8f, z / 8f), new Vector2(x / 8f, (z + 1) / 8f),
                         new Vector2((x + 1) / 8f, (z + 1) / 8f), new Vector2((x + 1) / 8f, z / 8f));
                 }
@@ -119,16 +144,18 @@ namespace Recovery.Rim3D
                     {
                         name = "RimVision water " + terrain.defName,
                         hideFlags = HideFlags.DontSave,
+                        renderQueue = WaterRenderQueue,
                         mainTexture = terrain.DrawMatSingle.mainTexture,
                         color = terrain.DrawColor
                     };
                     material.SetFloat("_Depth", shallow ? .18f : chestDeep ? .58f : deep ? .92f : .4f);
                     material.SetFloat("_FlowSpeed", river ? .65f : .16f);
-                    if (Rim3DSettings.Current.SimpleWater) material.EnableKeyword("RIM3D_SIMPLE_WATER");
+                    material.SetFloat("_Ground", 1f);
+                    ApplyWaterQuality(material, RimVisionSettings.Current.SimpleWater);
                     _view.materials.Add(material);
                     return material;
                 }
-                var ground = _view.NewMaterial(terrain.DrawMatSingle.mainTexture, terrain.DrawColor, true);
+                var ground = NewGroundSurfaceMaterial(terrain);
                 ground.SetFloat("_Ground", 1);
                 ground.SetInt("_StencilComp", (int)UnityEngine.Rendering.CompareFunction.Equal);
                 ground.SetInt("_StencilReadMask", GroundCutoutStencil);

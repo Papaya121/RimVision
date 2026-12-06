@@ -3,7 +3,7 @@
   <WorldObjectDef>
     <defName>Rim3D_NeighborMap</defName>
     <label>neighboring area</label>
-    <worldObjectClass>Recovery.Rim3D.NeighborMapParent</worldObjectClass>
+    <worldObjectClass>RimVision.NeighborMapParent</worldObjectClass>
   </WorldObjectDef>
   <MapGeneratorDef>
     <defName>Rim3D_NeighborMap</defName>

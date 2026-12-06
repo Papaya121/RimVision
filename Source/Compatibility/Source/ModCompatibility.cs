@@ -1,7 +1,7 @@
 using System;
 using Verse;
 
-namespace Recovery.Rim3D.Compatibility
+namespace RimVision.Compatibility
 {
     public sealed class ModCompatibility : Mod
     {

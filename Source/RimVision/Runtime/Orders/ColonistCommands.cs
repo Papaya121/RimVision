@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using RimWorld;
 using Verse;
 using UnityEngine;
-using Recovery.Rim3D.API;
+using RimVision.API;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     internal sealed class ColonistCommandController
     {
@@ -18,7 +18,7 @@ namespace Recovery.Rim3D
         internal string Label => _pawn?.LabelShortCap ?? "";
         internal static bool Available(Pawn pawn) => pawn?.Spawned == true && pawn.IsColonistPlayerControlled &&
             !pawn.Dead && !pawn.Downed && pawn.MentalState == null && PawnControl.ForPawn(pawn) == null &&
-            (!Rim3DMultiplayer.Active || Rim3DMultiplayer.GetController?.Invoke(pawn)?.Active != true);
+            (!RimVisionMultiplayer.Active || RimVisionMultiplayer.GetController?.Invoke(pawn)?.Active != true);
 
         internal ColonistCommandController(PawnControl control, Action<string> notice, Action releaseMouse)
         { _control = control; _notice = notice; _releaseMouse = releaseMouse; }

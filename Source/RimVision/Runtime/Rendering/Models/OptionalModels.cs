@@ -8,7 +8,7 @@ using UnityEngine;
 using RimWorld;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -72,7 +72,7 @@ namespace Recovery.Rim3D
                         ObjectPresentation.TreeModelVariation(plant).y
                     : properties.visualSizeRange.LerpThroughRange(plant.Growth);
                 return Mathf.Max(.001f, plant.def.graphicData.drawSize.x * size) *
-                    Rim3DSettings.Current.TreeScaleFor(plant.def);
+                    RimVisionSettings.Current.TreeScaleFor(plant.def);
             }
             if (thing is Pawn pawn && pawn.RaceProps.Animal && graphic != null)
                 return Mathf.Max(.001f, Mathf.Max(graphic.drawSize.x, graphic.drawSize.y));
@@ -150,11 +150,15 @@ namespace Recovery.Rim3D
                 internal GameObject[] Roots;
             }
 
-            readonly Dictionary<Vector2Int, ModelChunk> _modelChunks = new Dictionary<Vector2Int, ModelChunk>();
+            readonly Dictionary<(Vector2Int Key, bool Trees), ModelChunk> _modelChunks = new();
             float _nextModelLodUpdate;
+            readonly Queue<Vector2Int> _pendingTreeModelUpdates = new();
+            int _treeModelUpdateFrame = -1;
+            bool _lastFixedTreeCards = RimVisionSettings.Current.FixedTreeCards;
             readonly Dictionary<Material, Material> _distantModelMaterials = new Dictionary<Material, Material>();
-            readonly Dictionary<Building_Grave, TextMesh> _graveInscriptions = new Dictionary<Building_Grave, TextMesh>();
+            readonly Dictionary<Building_Grave, MeshFilter> _graveInscriptions = new Dictionary<Building_Grave, MeshFilter>();
             readonly List<Building_Grave> _removedGraveInscriptions = new List<Building_Grave>();
+            readonly TextGenerator _graveTextGenerator = new TextGenerator();
             Font _graveInscriptionFont;
             Material _graveInscriptionMaterial;
             float _nextGraveInscriptionUpdate;
@@ -163,7 +167,7 @@ namespace Recovery.Rim3D
             {
                 if (!(grave.ContainedThing is Corpse)) return;
                 if (_graveInscriptions.TryGetValue(grave, out var previous) && previous != null)
-                    UnityEngine.Object.Destroy(previous.gameObject);
+                    ReleaseGraveInscription(previous);
                 if (_graveInscriptionFont == null) _graveInscriptionFont = Text.CurFontStyle.font;
                 if (_graveInscriptionFont == null) return;
                 if (_graveInscriptionMaterial == null)
@@ -171,15 +175,13 @@ namespace Recovery.Rim3D
                 var obj = new GameObject("RimVision grave inscription") { layer = Layer, hideFlags = HideFlags.DontSave };
                 obj.transform.SetParent(_view.geometryParent ?? _view.root.transform, false);
                 obj.transform.localPosition = center + grave.Rotation.AsQuat * new Vector3(0, .32f + heightOffset, .7165f);
-                var text = obj.AddComponent<TextMesh>();
-                obj.SetActive(ModelDetail(ChunkKey(center)) < 3);
-                text.font = _graveInscriptionFont;
-                text.fontSize = 64;
-                text.characterSize = .1f;
-                text.anchor = TextAnchor.MiddleCenter;
-                text.alignment = TextAlignment.Center;
-                text.richText = false;
-                var renderer = obj.GetComponent<MeshRenderer>();
+                var glyphs = new GameObject("RimVision inscription glyphs") { layer = Layer, hideFlags = HideFlags.DontSave };
+                glyphs.transform.SetParent(obj.transform, false);
+                var text = glyphs.AddComponent<MeshFilter>();
+                text.sharedMesh = new Mesh { hideFlags = HideFlags.DontSave };
+                _view.meshes.Add(text.sharedMesh);
+                glyphs.SetActive(ModelDetail(ChunkKey(center)) < 3);
+                var renderer = glyphs.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial = _graveInscriptionMaterial;
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
@@ -197,22 +199,48 @@ namespace Recovery.Rim3D
                     var text = entry.Value;
                     if (text == null || !grave.Spawned || grave.Map != _view.map || !(grave.ContainedThing is Corpse corpse))
                     {
-                        if (text != null) UnityEngine.Object.Destroy(text.gameObject);
+                        if (text != null) ReleaseGraveInscription(text);
                         _removedGraveInscriptions.Add(grave);
                         continue;
                     }
                     var name = corpse.InnerPawn?.Name?.ToStringFull ?? corpse.InnerPawn?.LabelShortCap.ToString() ?? "";
                     bool visible = ModelDetail(ChunkKey(grave.TrueCenter())) < 3;
-                    if (text.text == name)
+                    if (text.sharedMesh.name == name)
                     {
                         text.gameObject.SetActive(visible);
                         continue;
                     }
-                    text.gameObject.SetActive(true);
-                    text.transform.localRotation = Quaternion.identity;
-                    text.transform.localScale = Vector3.one;
-                    text.text = name;
-                    var size = text.GetComponent<MeshRenderer>().bounds.size;
+                    var mesh = text.sharedMesh;
+                    mesh.Clear();
+                    if (!_graveTextGenerator.Populate(name, new TextGenerationSettings
+                    {
+                        font = _graveInscriptionFont, fontSize = 64, color = Color.white,
+                        lineSpacing = 1, scaleFactor = 1, textAnchor = TextAnchor.MiddleCenter,
+                        horizontalOverflow = HorizontalWrapMode.Overflow, verticalOverflow = VerticalWrapMode.Overflow
+                    })) continue;
+                    var glyphs = _graveTextGenerator.verts;
+                    int count = glyphs.Count / 4;
+                    var vertices = new Vector3[count * 4];
+                    var uvs = new Vector2[vertices.Length];
+                    var indices = new int[count * 6];
+                    for (int i = 0; i < vertices.Length; i++)
+                    {
+                        vertices[i] = glyphs[i].position;
+                        uvs[i] = glyphs[i].uv0;
+                    }
+                    for (int i = 0; i < count; i++)
+                    {
+                        int v = i * 4, t = i * 6;
+                        indices[t] = v; indices[t + 1] = v + 1; indices[t + 2] = v + 2;
+                        indices[t + 3] = v; indices[t + 4] = v + 2; indices[t + 5] = v + 3;
+                    }
+                    mesh.name = name;
+                    mesh.vertices = vertices;
+                    mesh.uv = uvs;
+                    mesh.triangles = indices;
+                    mesh.RecalculateBounds();
+                    mesh.RecalculateNormals();
+                    var size = mesh.bounds.size;
                     float scale = Mathf.Min(.17f / Mathf.Max(.001f, size.x), .05f / Mathf.Max(.001f, size.y));
                     text.transform.localScale = Vector3.one * scale;
                     text.transform.localRotation = grave.Rotation.AsQuat;
@@ -224,17 +252,35 @@ namespace Recovery.Rim3D
                     _graveInscriptionMaterial.mainTexture = _graveInscriptionFont.material.mainTexture;
             }
 
-            int ModelDetail(Vector2Int key)
+            void ReleaseGraveInscription(MeshFilter filter)
             {
-                if (_modelChunks.TryGetValue(key, out var chunk)) return chunk.Level;
-                int level = DesiredModelDetail(key, -1);
-                _modelChunks.Add(key, new ModelChunk { Level = level });
-                return level;
+                var mesh = filter.sharedMesh;
+                if (mesh != null && _view.meshes.Remove(mesh))
+                    UnityEngine.Object.Destroy(mesh);
+                UnityEngine.Object.Destroy(filter.transform.parent.gameObject);
+            }
+
+            int ModelDetail(Vector2Int key) => GetModelChunk(key, false).Level;
+
+            ModelChunk GetModelChunk(Vector2Int key, bool trees)
+            {
+                var group = (key, trees);
+                if (!_modelChunks.TryGetValue(group, out var chunk))
+                {
+                    chunk = new ModelChunk { Level = DesiredModelDetail(key, -1, trees) };
+                    _modelChunks.Add(group, chunk);
+                }
+                return chunk;
             }
 
             internal void InvalidateModelChunk(Vector2Int key)
             {
-                if (!_modelChunks.TryGetValue(key, out var chunk)) return;
+                if (_modelChunks.TryGetValue((key, false), out var models)) InvalidateModelGroup(models);
+                if (_modelChunks.TryGetValue((key, true), out var trees)) InvalidateModelGroup(trees);
+            }
+
+            void InvalidateModelGroup(ModelChunk chunk)
+            {
                 if (chunk.Roots != null)
                     foreach (var root in chunk.Roots)
                         if (root != null) _view.CollectChunkMeshes(root);
@@ -245,7 +291,13 @@ namespace Recovery.Rim3D
 
             internal void FinishModelChunk(Vector2Int key)
             {
-                if (!_modelChunks.TryGetValue(key, out var chunk) || chunk.Geometry == null) return;
+                if (_modelChunks.TryGetValue((key, false), out var models)) FinishModelGroup(models);
+                if (_modelChunks.TryGetValue((key, true), out var trees)) FinishModelGroup(trees);
+            }
+
+            void FinishModelGroup(ModelChunk chunk)
+            {
+                if (chunk.Geometry == null) return;
                 if (chunk.Roots == null) chunk.Roots = new GameObject[4];
                 for (int level = 0; level < chunk.Roots.Length; level++)
                 {
@@ -260,20 +312,22 @@ namespace Recovery.Rim3D
                 chunk.Geometry = null;
             }
 
-            int DesiredModelDetail(Vector2Int key, int previous)
+            int DesiredModelDetail(Vector2Int key, int previous, bool trees)
             {
                 var position = _view.CameraMapPosition;
                 var bounds = new Bounds(new Vector3((key.x + .5f) * ChunkSize, 0, (key.y + .5f) * ChunkSize),
                     new Vector3(ChunkSize, 0, ChunkSize));
-                return ModelDetailAtDistance(Mathf.Sqrt(bounds.SqrDistance(position)), previous);
+                if (trees) position.y = 0;
+                return ModelDetailAtDistance(Mathf.Sqrt(bounds.SqrDistance(position)), previous, trees);
             }
 
-            internal int ModelDetailAtDistance(float distance, int previous)
+            internal int ModelDetailAtDistance(float distance, int previous, bool trees = false)
             {
                 if (_view.camera != null && _view.camera.orthographic) return 0;
-                var settings = Rim3DSettings.Current;
+                var settings = RimVisionSettings.Current;
                 float margin = previous < 0 ? 0 : 6;
-                if (settings.DistantModelCards && distance > settings.ModelCardDistance + (previous == 3 ? -margin : margin)) return 3;
+                float threshold = trees ? settings.TreeCardDistance : settings.ModelCardDistance;
+                if (settings.DistantModelCards && threshold > 0 && distance > threshold + (previous == 3 ? -margin : margin)) return 3;
                 return 0;
             }
 
@@ -285,33 +339,72 @@ namespace Recovery.Rim3D
                 _graveInscriptionMaterial = null;
                 _nextGraveInscriptionUpdate = 0;
                 _modelChunks.Clear();
+                _pendingTreeModelUpdates.Clear();
+                _treeModelUpdateFrame = -1;
                 _distantModelMaterials.Clear();
                 _nextModelLodUpdate = 0;
             }
 
             internal void UpdateModelDetail()
             {
+                bool fixedTreeCards = RimVisionSettings.Current.FixedTreeCards;
+                if (fixedTreeCards != _lastFixedTreeCards)
+                {
+                    _lastFixedTreeCards = fixedTreeCards;
+                    _pendingTreeModelUpdates.Clear();
+                    foreach (var group in _modelChunks.Keys)
+                        if (group.Trees && _view.chunkRoots.ContainsKey(group.Key)) _view.dirtyChunks.Add(group.Key);
+                }
+                if (!fixedTreeCards) UpdateTreeModelDetail();
                 if (Time.unscaledTime < _nextModelLodUpdate) return;
                 _nextModelLodUpdate = Time.unscaledTime + .25f;
-                foreach (var key in _view.chunkRoots.Keys)
+                bool queueTreeUpdates = _pendingTreeModelUpdates.Count == 0;
+                foreach (var entry in _modelChunks)
                 {
-                    if (!_modelChunks.TryGetValue(key, out var chunk)) continue;
-                    int level = DesiredModelDetail(key, chunk.Level);
+                    var (key, trees) = entry.Key;
+                    if ((trees && fixedTreeCards) || !_view.chunkRoots.ContainsKey(key)) continue;
+                    var chunk = entry.Value;
+                    int level = DesiredModelDetail(key, chunk.Level, trees);
                     if (level == chunk.Level) continue;
-                    if (chunk.Roots != null)
+                    if (trees)
                     {
-                        chunk.Roots[chunk.Level].SetActive(false);
-                        chunk.Roots[level].SetActive(true);
+                        if (queueTreeUpdates && chunk.Roots != null) _pendingTreeModelUpdates.Enqueue(key);
+                        continue;
                     }
-                    chunk.Level = level;
+
+                    ApplyModelDetail(chunk, level);
                     if (chunk.RebuildOnLevelChange) _view.dirtyChunks.Add(key);
                 }
             }
 
 
+            void UpdateTreeModelDetail()
+            {
+                if (_pendingTreeModelUpdates.Count == 0 || _treeModelUpdateFrame == Time.frameCount) return;
+                _treeModelUpdateFrame = Time.frameCount;
+                for (int i = 0; i < 8 && _pendingTreeModelUpdates.TryDequeue(out var key); i++)
+                {
+                    if (!_modelChunks.TryGetValue((key, true), out var chunk) || chunk.Roots == null) continue;
+                    int level = DesiredModelDetail(key, chunk.Level, true);
+                    if (level == chunk.Level) continue;
+                    ApplyModelDetail(chunk, level);
+                    break;
+                }
+            }
+
+            static void ApplyModelDetail(ModelChunk chunk, int level)
+            {
+                if (chunk.Roots != null)
+                {
+                    chunk.Roots[chunk.Level].SetActive(false);
+                    chunk.Roots[level].SetActive(true);
+                }
+                chunk.Level = level;
+            }
+
             internal void UpdateAnimalPlantModelSettings()
             {
-                bool enabled = Rim3DSettings.Current.AnimalPlantModels;
+                bool enabled = RimVisionSettings.Current.AnimalPlantModels;
                 if (_lastAnimalPlantModels == enabled) return;
                 _lastAnimalPlantModels = enabled;
                 foreach (var key in _view.chunkRoots.Keys) _view.dirtyChunks.Add(key);
@@ -436,7 +529,7 @@ namespace Recovery.Rim3D
                 var def = construction ? thing.def.entityDefToBuild as ThingDef : thing.def;
                 if (def == null || def.IsDoor ||
                     IsConduit(def) || !construction && def.defName == "Vent" ||
-                    def.category == ThingCategory.Plant && !Rim3DSettings.Current.AnimalPlantModels ||
+                    def.category == ThingCategory.Plant && !RimVisionSettings.Current.AnimalPlantModels ||
                     !construction && def.defName == "NatureShrine_Large" &&
                     thing.Stuff?.stuffProps?.categories?.Contains(StuffCategoryDefOf.Woody) == true) return false;
                 var graphic = construction ? _view.ConstructionGraphic(def, thing.Stuff, thing.StyleDef) : thing.Graphic;
@@ -504,7 +597,7 @@ namespace Recovery.Rim3D
             internal bool TryDrawOptionalModel(Thing thing, Graphic graphic, Vector3 center,
                 Dictionary<Material, Geometry> modelGeometry = null, OptionalModelLibrary.Model selectedModel = null)
             {
-                if (thing.def.category == ThingCategory.Plant && !Rim3DSettings.Current.AnimalPlantModels)
+                if (thing.def.category == ThingCategory.Plant && !RimVisionSettings.Current.AnimalPlantModels)
                 {
                     _view.ClearModelFire(thing);
                     _view._gameLighting.RemoveModelLight(thing.thingIDNumber);
@@ -523,6 +616,13 @@ namespace Recovery.Rim3D
                     imageGraphic = plant.def.graphicData.GraphicColoredFor(plant);
                 if (thing.def.category == ThingCategory.Item && imageGraphic is Graphic_StackCount stack)
                     imageGraphic = stack.SubGraphicForStackCount(1, thing.def);
+                bool tree = modelGeometry == null && thing is Plant && thing.def.plant.IsTree && !thing.def.plant.isStump;
+                if (tree && RimVisionSettings.Current.FixedTreeCards && !model.HasTurretTop)
+                {
+                    GetModelChunk(ChunkKey(center), true);
+                    if (AppendOptionalModel(thing, graphic, imageGraphic, model, center, null, 3, null)) return true;
+                }
+
                 // Resolve every required texture before changing a batch: missing assets use the old renderer.
                 for (int direction = 0; direction < 5; direction++)
                 {
@@ -536,14 +636,15 @@ namespace Recovery.Rim3D
                     _optionalTextureSizes[direction] = model.TextureSize(imageGraphic, source);
                 }
 
-                if (modelGeometry == null && !model.HasTurretTop && thing.def.defName != "WindTurbine")
+                var distanceDetail = modelGeometry == null ? WorldGeometry.DetailFor(thing.def) : ChunkDetail.None;
+                if (modelGeometry == null && distanceDetail == ChunkDetail.None && !model.HasTurretTop && thing.def.defName != "WindTurbine")
                 {
                     var key = ChunkKey(center);
-                    ModelDetail(key);
-                    var chunk = _modelChunks[key];
+                    var chunk = GetModelChunk(key, tree);
                     var cardSource = imageGraphic.MatAt(thing.Rotation, thing);
                     if (cardSource == null || cardSource.mainTexture == null || cardSource.mainTexture == BaseContent.BadTex)
                     {
+                        if (tree) return AppendOptionalModel(thing, graphic, imageGraphic, model, center, null, 0, null);
                         chunk.RebuildOnLevelChange = true;
                         return AppendOptionalModel(thing, graphic, imageGraphic, model, center, null, chunk.Level, null);
                     }
@@ -557,12 +658,12 @@ namespace Recovery.Rim3D
                     AppendOptionalModel(thing, graphic, imageGraphic, model, center, null, 3, chunk.Geometry[3], false);
                     return true;
                 }
-                return AppendOptionalModel(thing, graphic, imageGraphic, model, center, modelGeometry, 0, null);
+                return AppendOptionalModel(thing, graphic, imageGraphic, model, center, modelGeometry, 0, null, distanceDetail: distanceDetail);
             }
 
             bool AppendOptionalModel(Thing thing, Graphic graphic, Graphic imageGraphic, OptionalModelLibrary.Model model,
                 Vector3 center, Dictionary<Material, Geometry> modelGeometry, int detail, Dictionary<Material, Geometry> chunkGeometry,
-                bool updatePresentation = true)
+                bool updatePresentation = true, ChunkDetail distanceDetail = ChunkDetail.None)
             {
                 var renderModel = model;
                 var renderFaces = detail == 3 ? Array.Empty<OptionalModelLibrary.Face>() : renderModel.Faces;
@@ -570,7 +671,10 @@ namespace Recovery.Rim3D
                 {
                     var source = imageGraphic.MatAt(thing.Rotation, thing);
                     if (source == null || source.mainTexture == null || source.mainTexture == BaseContent.BadTex) return false;
-                    if (!_distantModelMaterials.TryGetValue(source, out var material))
+                    Material material;
+                    if (thing is Plant)
+                        material = _view.PlantMaterial(source);
+                    else if (!_distantModelMaterials.TryGetValue(source, out material))
                     {
                         material = new Material(_view.ConvertMaterial(source, false)) { hideFlags = HideFlags.DontSave };
                         material.SetFloat("_Billboard", 1);
@@ -585,7 +689,7 @@ namespace Recovery.Rim3D
                         height = Mathf.Max(height, imageGraphic.drawSize.y);
                         width = Mathf.Max(width, imageGraphic.drawSize.x);
                     }
-                    var geometry = OptionalModelBatch(material, center, chunkGeometry);
+                    var geometry = OptionalModelBatch(material, center, chunkGeometry, distanceDetail);
                     geometry.Upright(center - Vector3.up * (height * _view.BottomPadding(material)), width, height, false);
                     geometry.SetPlantWind(geometry.Vertices.Count - 4, center, WorldGeometry.PlantFlexibility(thing.def));
                 }
@@ -709,7 +813,7 @@ namespace Recovery.Rim3D
                         if (!modelGeometry.TryGetValue(material, out geometry))
                             modelGeometry.Add(material, geometry = new Geometry());
                     }
-                    else geometry = OptionalModelBatch(material, center, chunkGeometry);
+                    else geometry = OptionalModelBatch(material, center, chunkGeometry, distanceDetail);
                     int start = geometry.Vertices.Count;
                     var size = face.UvTextureSize.x > 0 ? face.UvTextureSize : face.CustomTexture != null
                         ? new Vector2(face.CustomTexture.width, face.CustomTexture.height) : _optionalTextureSizes[face.Texture];
@@ -770,9 +874,9 @@ namespace Recovery.Rim3D
                 return true;
             }
 
-            Geometry OptionalModelBatch(Material material, Vector3 center, Dictionary<Material, Geometry> chunkGeometry)
+            Geometry OptionalModelBatch(Material material, Vector3 center, Dictionary<Material, Geometry> chunkGeometry, ChunkDetail distanceDetail)
             {
-                if (chunkGeometry == null) return _view.Batch(material, center);
+                if (chunkGeometry == null) return _view._worldGeometry.Batch(material, center, distanceDetail);
                 if (!chunkGeometry.TryGetValue(material, out var geometry))
                     chunkGeometry.Add(material, geometry = new Geometry());
                 return geometry;

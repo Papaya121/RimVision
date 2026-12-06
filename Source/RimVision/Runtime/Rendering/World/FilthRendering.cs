@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -21,8 +21,8 @@ namespace Recovery.Rim3D
                 if (_view.filthMaterials.TryGetValue(source, out var material)) return material;
                 material = new Material(_view.ConvertMaterial(source, false))
                 { hideFlags = HideFlags.DontSave, renderQueue = (int)RenderQueue.Transparent - 10 };
-                material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-                material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                material.SetFloat("_SrcBlend", ModAssets.BlendSrcAlpha);
+                material.SetFloat("_DstBlend", ModAssets.BlendOneMinusSrcAlpha);
                 material.SetFloat("_ZWrite", 0);
                 // The existing opacity path preserves soft texture edges and the def's alpha.
                 // Disable cutout so faint dirt is not discarded by the sprite threshold.

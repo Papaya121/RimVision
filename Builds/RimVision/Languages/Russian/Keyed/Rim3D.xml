@@ -243,6 +243,7 @@
   <Rim3D_RequiresMechanitor>Для этого рецепта нужен механитор</Rim3D_RequiresMechanitor>
   <Rim3D_Roof>Крыша</Rim3D_Roof>
   <Rim3D_RemoveRoof>Убрать крышу</Rim3D_RemoveRoof>
+  <Rim3D_MakeWallWindow>Сделать окно</Rim3D_MakeWallWindow>
   <Rim3D_RoofBuilt>Крыша установлена</Rim3D_RoofBuilt>
   <Rim3D_RoofPlantBlocked>Крыше мешает растение</Rim3D_RoofPlantBlocked>
   <Rim3D_SkillDisabled>\nАвтоматическая работа по этому навыку недоступна</Rim3D_SkillDisabled>
@@ -359,6 +360,10 @@
   <Rim3D_SettingFireEffects>Эффекты пламени</Rim3D_SettingFireEffects>
   <Rim3D_SettingGroundShadows>Тени объектов на земле</Rim3D_SettingGroundShadows>
   <Rim3D_SettingAmbientOcclusion>Окружающее затенение</Rim3D_SettingAmbientOcclusion>
+  <Rim3D_SettingShadowDrawDistance>Дальность теней объектов: {0} клеток</Rim3D_SettingShadowDrawDistance>
+  <Rim3D_SettingAmbientOcclusionDistance>Дальность окружающего затенения: {0} клеток</Rim3D_SettingAmbientOcclusionDistance>
+  <Rim3D_SettingLightingDrawDistanceHint>Ограничивает отдельные проходы теней и окружающего затенения в перспективном 3D-виде. 0 — без ограничения дальности.</Rim3D_SettingLightingDrawDistanceHint>
+  <Rim3D_SettingFullResolutionAmbientOcclusion>Глубина AO в полном разрешении</Rim3D_SettingFullResolutionAmbientOcclusion>
   <Rim3D_SettingAmbientOcclusionIntensity>Интенсивность окружающего затенения: {0}%</Rim3D_SettingAmbientOcclusionIntensity>
   <Rim3D_SettingNightBrightness>Яркость ночью: {0}%</Rim3D_SettingNightBrightness>
   <Rim3D_SettingNightBrightnessHint>100% сохраняет исходную темноту. Повышение делает 3D-вид светлее ночью, не меняя дневное освещение и игровые механики.</Rim3D_SettingNightBrightnessHint>
@@ -388,7 +393,7 @@
   <Rim3D_SettingCrosshair>Показывать прицел</Rim3D_SettingCrosshair>
   <Rim3D_SettingCombatFeedback>Показывать индикаторы выстрелов и попаданий</Rim3D_SettingCombatFeedback>
   <Rim3D_SettingHeartbeat>Звук сердцебиения</Rim3D_SettingHeartbeat>
-  <Rim3D_SettingAntiAliasing>Сглаживание (2x MSAA)</Rim3D_SettingAntiAliasing>
+  <Rim3D_SettingAntiAliasing>Сглаживание краёв</Rim3D_SettingAntiAliasing>
   <Rim3D_SettingSimpleWater>Упрощённая вода</Rim3D_SettingSimpleWater>
   <Rim3D_SettingPlantWind>Покачивание растительности от ветра</Rim3D_SettingPlantWind>
   <Rim3D_SettingPlantWindHint>Трава, кусты и деревья покачиваются с учётом силы ветра и погоды. Отключите для снижения нагрузки на видеокарту.</Rim3D_SettingPlantWindHint>
@@ -402,8 +407,11 @@
   <Rim3D_SettingInvertMouseY>Инвертировать мышь по вертикали</Rim3D_SettingInvertMouseY>
   <Rim3D_SettingRenderScale>Масштаб рендера 3D: {0}%</Rim3D_SettingRenderScale>
   <Rim3D_SettingViewDistance>Дальность видимости: {0} клеток</Rim3D_SettingViewDistance>
+  <Rim3D_SettingGrassDrawDistance>Дальность отрисовки дикой травы: {0} клеток</Rim3D_SettingGrassDrawDistance>
+  <Rim3D_SettingGroundItemDrawDistance>Дальность отрисовки предметов на земле: {0} клеток</Rim3D_SettingGroundItemDrawDistance>
+  <Rim3D_SettingDetailDrawDistanceHint>Меши и тени скрываются целыми группами по ближайшей к камере границе группы. 0 — без отдельного ограничения. Настройки применяются сразу в перспективном 3D-виде.</Rim3D_SettingDetailDrawDistanceHint>
   <Rim3D_SettingViewDistanceUnlimited>Дальность видимости: без ограничения</Rim3D_SettingViewDistanceUnlimited>
-  <Rim3D_SettingViewDistanceHint>Ограничивает дальность отрисовки 3D, включая соседние карты. Меньшие значения сокращают отрисовку вдали. В свободном обзоре добавляется расстояние камеры до центра обзора. Миномётный прицел и ортографические камеры сохраняют полный обзор. Крайнее левое положение сохраняет прежнюю дальность по размеру карты. Применяется сразу; симуляция пешек не меняется.</Rim3D_SettingViewDistanceHint>
+  <Rim3D_SettingViewDistanceHint>Ограничивает дальность отрисовки 3D, включая соседние карты. В перспективном 3D-виде высокие горы могут оставаться видны за границей в упрощённом виде. Туман у границы следует за дальностью, а плотный погодный туман может сократить видимую зону. В свободном обзоре добавляется расстояние камеры до центра обзора. Миномётный прицел и ортографические камеры сохраняют полный обзор. Крайнее левое положение сохраняет прежнюю дальность по размеру карты. Применяется сразу; симуляция пешек не меняется.</Rim3D_SettingViewDistanceHint>
   <Rim3D_SettingMaxPawnTextureResolution>Макс. разрешение захвата пешек и животных: {0} пикс.</Rim3D_SettingMaxPawnTextureResolution>
   <Rim3D_SettingMaxPawnTextureResolutionHint>Разрешение зависит от исходных текстур тела, одежды и других деталей. Ограничивается длинная сторона захвата; большие значения требуют больше видеопамяти. Применяется сразу.</Rim3D_SettingMaxPawnTextureResolutionHint>
   <Rim3D_SettingFieldOfView>Угол обзора от первого лица: {0}°</Rim3D_SettingFieldOfView>
@@ -501,6 +509,10 @@
   <Rim3D_SettingModelLods>Автоматические LOD моделей</Rim3D_SettingModelLods>
   <Rim3D_SettingDistantModelCards>2D-модели на большой дистанции</Rim3D_SettingDistantModelCards>
   <Rim3D_SettingModelLodDistance>Дистанция LOD моделей: {0} клеток</Rim3D_SettingModelLodDistance>
+  <Rim3D_SettingFixedTreeCards>Деревья в 2D на любой дистанции</Rim3D_SettingFixedTreeCards>
+  <Rim3D_SettingFixedTreeCardsHint>Для деревьев с дополнительными моделями создаются только карточки. Движение камеры не переключает их на 3D-меши.</Rim3D_SettingFixedTreeCardsHint>
+  <Rim3D_SettingTreeCardDistance>Дальность перехода деревьев на 2D: {0} клеток</Rim3D_SettingTreeCardDistance>
+  <Rim3D_SettingTreeCardDistanceHint>0 оставляет деревья трёхмерными на любой дистанции. При включении группы деревьев переключаются не чаще одной за кадр.</Rim3D_SettingTreeCardDistanceHint>
   <Rim3D_SettingModelCardDistance>Дистанция 2D-моделей: {0} клеток</Rim3D_SettingModelCardDistance>
   <Rim3D_SettingModelLodsHint>XML-модели используют LOD, создаваемые при сборке мода. Вдали используются игровые текстуры. Изменения применяются постепенно по чанкам. Предметы в руках и анимированные постройки сохраняют исходную детализацию.</Rim3D_SettingModelLodsHint>
   <Rim3D_BindingsTitle>Назначения клавиш</Rim3D_BindingsTitle>

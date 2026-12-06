@@ -6,8 +6,21 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
+    internal readonly struct ViewDistanceAtmosphere
+    {
+        internal readonly Vector4 Fog;
+        internal readonly float SceneDistance, BoundaryFog;
+
+        internal ViewDistanceAtmosphere(Vector4 fog, float sceneDistance, float boundaryFog)
+        {
+            Fog = fog;
+            SceneDistance = sceneDistance;
+            BoundaryFog = boundaryFog;
+        }
+    }
+
     public sealed partial class MapView
     {
         struct WeatherVisualProfile
@@ -20,7 +33,7 @@ namespace Recovery.Rim3D
         readonly Dictionary<WeatherDef, WeatherVisualProfile> weatherProfiles = new Dictionary<WeatherDef, WeatherVisualProfile>();
         float weatherDirectSun = 1;
         Color weatherSkyTint = Color.white;
-        static readonly int WeatherFogId = Shader.PropertyToID("_Rim3DWeatherFog");
+        internal static readonly int WeatherFogId = Shader.PropertyToID("_Rim3DWeatherFog");
         static readonly int PlantWindId = Shader.PropertyToID("_Rim3DPlantWind");
         static readonly int IndoorAmbientId = Shader.PropertyToID("_Rim3DIndoorAmbientColor");
         static readonly int IndoorFogColorId = Shader.PropertyToID("_Rim3DIndoorFogColor");
@@ -91,7 +104,7 @@ namespace Recovery.Rim3D
             float storm = Mathf.Clamp01(Mathf.Max(rain * .8f, Mathf.Max(snow, dust)));
             float turbulence = Mathf.Max(storm, Mathf.Clamp01((wind - 1) * .5f));
             Shader.SetGlobalVector(PlantWindId, new Vector4(.9230769f, .3846154f,
-                Rim3DSettings.Current.EffectsEnabled(Rim3DSettings.Current.PlantWind)
+                RimVisionSettings.Current.EffectsEnabled(RimVisionSettings.Current.PlantWind)
                     ? Mathf.Clamp01(wind * .55f + storm * .45f) : 0,
                 turbulence));
             float fog = Mathf.Lerp(previous.Fog, current.Fog, blend);
@@ -116,18 +129,54 @@ namespace Recovery.Rim3D
             biomeClouds = Color.Lerp(biomeClouds, lightningColor, lightning * .85f);
             var eye = CameraMapPosition;
             var cell = new IntVec3(Mathf.FloorToInt(eye.x), 0, Mathf.FloorToInt(eye.z));
-            float outdoors = eye.y < 2.06f && cell.InBounds(map) && map.roofGrid.Roofed(cell) ? 0 : 1;
-            Shader.SetGlobalVector(WeatherFogId, Rim3DSettings.Current.EffectsEnabled(Rim3DSettings.Current.WeatherFog)
+            float outdoors = eye.y < SpatialRoofHeight && cell.InBounds(map) && map.roofGrid.Roofed(cell) ? 0 : 1;
+            Shader.SetGlobalVector(WeatherFogId, RimVisionSettings.Current.EffectsEnabled(RimVisionSettings.Current.WeatherFog)
                 ? new Vector4(biomeFogDensity + haze * .085f, biomeFogFalloff + haze * .0008f, Mathf.Lerp(8, 1, haze), outdoors)
                 : new Vector4(0, 0, 8, outdoors));
             if (!renderEffects) return;
             _skyRenderer.SetOvercast(skyMaterial, overcast);
-            if (!Rim3DSettings.Current.EffectsEnabled(Rim3DSettings.Current.WeatherParticles) || rain + snow + dust < .001f)
+            if (!RimVisionSettings.Current.EffectsEnabled(RimVisionSettings.Current.WeatherParticles) || rain + snow + dust < .001f)
             {
                 _weatherParticles.Hide();
                 return;
             }
             _weatherParticles.Update(map, eye, FirstPerson, rain, snow, dust, daylight, tint);
+        }
+
+        ViewDistanceAtmosphere DistanceAtmosphere()
+        {
+#if !UNITY_EDITOR
+            if (_visualLayer || MortarAiming || camera.orthographic || SkyRenderer.IsSpaceMap(map))
+                return default;
+
+            var weather = Shader.GetGlobalVector(WeatherFogId);
+            if (weather.w <= 0) return default;
+            var settings = RimVisionSettings.Current;
+            var manager = map.weatherManager;
+            float fogAmount = settings.EffectsEnabled(settings.WeatherFog)
+                ? Mathf.Lerp(WeatherProfile(manager.lastWeather).Fog, WeatherProfile(manager.curWeather).Fog,
+                    manager.TransitionLerpFactor)
+                : 0;
+            float distance = camera.farClipPlane;
+            const float opaqueFog = 5.3f;
+            if (fogAmount > .01f && (weather.x > 0 || weather.y > 0))
+            {
+                float fogDistance = weather.z + 2 * opaqueFog /
+                    (weather.x + Mathf.Sqrt(weather.x * weather.x + 4 * weather.y * opaqueFog));
+                if (fogDistance < distance)
+                    return new ViewDistanceAtmosphere(weather, Mathf.Max(camera.nearClipPlane + 1, fogDistance), 0);
+            }
+
+            if (settings.ViewDistance <= 0) return default;
+            if (!settings.VisualEffects) return new ViewDistanceAtmosphere(weather, distance, 0);
+            float start = distance * .72f;
+            float fade = Mathf.Max(1, distance - start);
+            float weatherBlend = Mathf.SmoothStep(0, 1, fogAmount);
+            var border = new Vector4(0, opaqueFog / (fade * fade), start, 1);
+            return new ViewDistanceAtmosphere(Vector4.Lerp(border, weather, weatherBlend), distance, 1 - weatherBlend);
+#else
+            return default;
+#endif
         }
 
         void DisposeWeatherRendering()
@@ -229,7 +278,6 @@ namespace Recovery.Rim3D
                 line.shadowCastingMode = ShadowCastingMode.Off;
                 line.receiveShadows = false;
                 line.lightProbeUsage = LightProbeUsage.Off;
-                line.reflectionProbeUsage = ReflectionProbeUsage.Off;
                 visual.Lines[i] = line;
             }
             return visual;
@@ -284,7 +332,7 @@ namespace Recovery.Rim3D
 
         internal float Update(Map map)
         {
-            bool enabled = Rim3DSettings.Current.EffectsEnabled(Rim3DSettings.Current.WeatherParticles);
+            bool enabled = RimVisionSettings.Current.EffectsEnabled(RimVisionSettings.Current.WeatherParticles);
             var events = map.weatherManager.eventHandler.LiveEventsListForReading;
             _expiredLightningStrikes.Clear();
             foreach (var entry in _lightningStrikeCells)
@@ -421,7 +469,6 @@ namespace Recovery.Rim3D
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = LightProbeUsage.Off;
-            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
         }
 
         internal void Update(Map map, Vector3 eye, bool firstPerson, float rain, float snow, float dust, float daylight, Color tint)
@@ -437,8 +484,8 @@ namespace Recovery.Rim3D
             _mesh.bounds = new Bounds(new Vector3(0, (height - bottom) * .5f, 0), new Vector3(radius * 2 + 4, height + bottom + 4, radius * 2 + 4));
             _material.SetVector(_volumeId, new Vector4(radius, height, bottom, firstPerson ? 1 : 2.4f));
             _material.SetVector(_ratesId, new Vector4(rain, snow, dust, 0));
-            int ticks = Rim3DMultiplayer.Active && Rim3DMultiplayer.MapTicks != null
-                ? Rim3DMultiplayer.MapTicks(map) : Find.TickManager.TicksGame;
+            int ticks = RimVisionMultiplayer.Active && RimVisionMultiplayer.MapTicks != null
+                ? RimVisionMultiplayer.MapTicks(map) : Find.TickManager.TicksGame;
             double elapsed = _lastTicks >= 0 && ticks >= _lastTicks ? (ticks - _lastTicks) / 60.0 : 0;
             _lastTicks = ticks;
             float wind = Mathf.Clamp(map.windManager.WindSpeed, 0, 4);

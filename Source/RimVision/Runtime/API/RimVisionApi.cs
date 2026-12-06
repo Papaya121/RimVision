@@ -4,13 +4,13 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public static class RimVisionApi
     {
         public static Version Version { get; } = new Version(1, 6, 0);
         public static RimVisionViewState? Current => ActiveView?.GetApiState();
-        static MapView ActiveView => Rim3DPreview.Instance?.ActiveWindow?.View;
+        static MapView ActiveView => RimVisionPreview.Instance?.ActiveWindow?.View;
 
         public static bool RequestAction(string id, Thing target, IntVec3 cell, int value = 0) =>
             ActiveView?.RequestExtensionAction(id, target, cell, value) == true;
@@ -117,9 +117,9 @@ namespace Recovery.Rim3D.API
         {
             Map = map; Pawn = pawn; FirstPerson = firstPerson; CanControl = canControl; InputBlocked = inputBlocked;
             MortarAiming = mortarAiming; AimedThing = aimedThing; AimedCell = aimedCell;
-            Paused = map == null || (Rim3DMultiplayer.Active ? (Rim3DMultiplayer.MinigameTickRate?.Invoke(map) ?? 0) <= 0 : Find.TickManager.Paused);
+            Paused = map == null || (RimVisionMultiplayer.Active ? (RimVisionMultiplayer.MinigameTickRate?.Invoke(map) ?? 0) <= 0 : Find.TickManager.Paused);
             Carrier = RimVisionControl.TryGetContext(pawn, out var native) ? native.Carrier : pawn;
-            CameraPosition = position; CameraRotation = rotation; Multiplayer = Rim3DMultiplayer.Active;
+            CameraPosition = position; CameraRotation = rotation; Multiplayer = RimVisionMultiplayer.Active;
             FieldOfView = camera.FieldOfView; Orthographic = camera.Orthographic; OrthographicSize = camera.OrthographicSize;
             BodyVisible = camera.ShowBody; FirstPersonItemsVisible = camera.ShowFirstPersonItems; MovementYaw = camera.MovementYaw;
             AimRay = aimRay; CameraTransition = transition; Falling = falling;

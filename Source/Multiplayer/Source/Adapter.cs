@@ -5,15 +5,15 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Multiplayer.API;
-using Recovery.Rim3D;
-using Recovery.Rim3D.API;
+using RimVision;
+using RimVision.API;
 using RimWorld;
 using UnityEngine;
 using Verse;
 using Verse.AI;
 using Verse.Sound;
 
-namespace Recovery.Rim3D.Multiplayer
+namespace RimVision.Multiplayer
 {
     public sealed class CompatibilityMod : Mod
     {
@@ -30,8 +30,8 @@ namespace Recovery.Rim3D.Multiplayer
             if (ModLister.GetActiveModWithIdentifier("rwmt.Multiplayer", true) == null) return;
             // Block local gameplay mutations if an enabled MP dependency cannot
             // initialize. Prefer its real session flag when that API is available.
-            Rim3DMultiplayer.NativeSimulation = () => MP.IsInMultiplayer && !MP.InInterface;
-            Rim3DMultiplayer.IsActive = () => true;
+            RimVisionMultiplayer.NativeSimulation = () => MP.IsInMultiplayer && !MP.InInterface;
+            RimVisionMultiplayer.IsActive = () => true;
             try
             {
                 var api = Array.Find(AppDomain.CurrentDomain.GetAssemblies(),
@@ -39,7 +39,7 @@ namespace Recovery.Rim3D.Multiplayer
                 var mp = api?.GetType("Multiplayer.API.MP", false);
                 var active = mp?.GetProperty("IsInMultiplayer", BindingFlags.Public | BindingFlags.Static)?.GetGetMethod();
                 if (active != null)
-                    Rim3DMultiplayer.IsActive = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), active);
+                    RimVisionMultiplayer.IsActive = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), active);
                 if (mp == null || api.GetType("Multiplayer.API.SyncWorkerDelegate`1", false) == null)
                 {
                     Log.Message("[RimVision Multiplayer] Compatibility skipped: Multiplayer API is unavailable or incompatible.");
@@ -60,7 +60,7 @@ namespace Recovery.Rim3D.Multiplayer
                 // cache fields: RimWorld scans those fields even when MP is off.
                 MP.RegisterSyncWorker<RimVisionCombatInputCommand>(new SyncWorkerDelegate<RimVisionCombatInputCommand>(SerializeCombatInput));
                 MP.RegisterSyncWorker<RimVisionApiRequestCommand>(new SyncWorkerDelegate<RimVisionApiRequestCommand>(SerializeApiRequest));
-                MP.RegisterSyncWorker<Rim3DCommand>(new SyncWorkerDelegate<Rim3DCommand>(SerializeCommand));
+                MP.RegisterSyncWorker<RimVisionCommand>(new SyncWorkerDelegate<RimVisionCommand>(SerializeCommand));
                 MP.RegisterSyncWorker<ControlInput>(new SyncWorkerDelegate<ControlInput>(SerializeInput));
                 MP.RegisterSyncWorker<ColonyOrder>(new SyncWorkerDelegate<ColonyOrder>(SerializeColonyOrder));
                 foreach (string name in new[] { "Claim", "Release", "Input", "Combat", "Cancel", "Action", "NativeAxes", "ApiContract", "ApiRequest", "CombatInput", "LayerAction", "OverviewPlace", "ColonyOrder", "ToggleAcceleration", "SetPlantSlowdown", "SetCompassDisabled", "SetPawnLock", "SetStatusMenu", "SetMenuPlayers", "SetMinigameRewards", "SetMinigameMultiplier", "MinigameReward", "SetShootWhileRunning", "PrepareNeighborMaps", "WeaponAim" })
@@ -113,11 +113,11 @@ namespace Recovery.Rim3D.Multiplayer
             worker.Bind(ref input.Position);
             worker.Bind(ref input.BlockAutomaticPawnSwitch);
         }
-        static void SerializeCommand(SyncWorker worker, ref Rim3DCommand command)
+        static void SerializeCommand(SyncWorker worker, ref RimVisionCommand command)
         {
-            if (!worker.isWriting) command = new Rim3DCommand();
+            if (!worker.isWriting) command = new RimVisionCommand();
             int action = (int)command.Action;
-            worker.Bind(ref action); command.Action = (Rim3DAction)action;
+            worker.Bind(ref action); command.Action = (RimVisionAction)action;
             worker.Bind(ref command.Target);
             worker.Bind(ref command.Cell);
             worker.Bind(ref command.Count);
@@ -130,7 +130,7 @@ namespace Recovery.Rim3D.Multiplayer
             worker.Bind(ref command.StartWork);
             worker.Bind(ref command.Origin);
             worker.Bind(ref command.Direction);
-            if (command.Action == Rim3DAction.Fire || command.Action == Rim3DAction.FireControl)
+            if (command.Action == RimVisionAction.Fire || command.Action == RimVisionAction.FireControl)
                 worker.Bind(ref command.AimPawnHeight);
         }
     }
@@ -161,7 +161,7 @@ namespace Recovery.Rim3D.Multiplayer
             { Status = status; Drafted = drafted; Changed = changed; }
         }
         static readonly ConditionalWeakTable<PawnControl, Binding> bindings = new ConditionalWeakTable<PawnControl, Binding>();
-        static MapView LocalView => Rim3DPreview.Instance?.ActiveWindow?.View;
+        static MapView LocalView => RimVisionPreview.Instance?.ActiveWindow?.View;
         static readonly Type timeControls = AccessTools.TypeByName("Multiplayer.Client.AsyncTime.TimeControlPatch");
         static readonly MethodInfo uiSpeed = AccessTools.PropertyGetter(timeControls, "CurTimeSpeedUI");
         static readonly MethodInfo toggleSpeed = AccessTools.Method(timeControls, "TogglePaused");
@@ -190,90 +190,90 @@ namespace Recovery.Rim3D.Multiplayer
 
         public static void Install()
         {
-            Rim3DMultiplayer.IsActive = () => MP.IsInMultiplayer;
-            Rim3DMultiplayer.PrepareNeighborMaps = map =>
+            RimVisionMultiplayer.IsActive = () => MP.IsInMultiplayer;
+            RimVisionMultiplayer.PrepareNeighborMaps = map =>
             {
                 if (MP.InInterface && MP.IsHosting) SyncCommands.PrepareNeighborMaps(map);
             };
-            Rim3DMultiplayer.Acquire = Acquire;
-            Rim3DMultiplayer.AvailableForLocal = pawn =>
+            RimVisionMultiplayer.Acquire = Acquire;
+            RimVisionMultiplayer.AvailableForLocal = pawn =>
             {
                 var session = RimVisionControl.MapFor(pawn)?.GetComponent<ControlSessions>()?.Find(pawn);
                 return session == null || session.Owner == MP.PlayerName;
             };
-            Rim3DMultiplayer.Release = Release;
-            Rim3DMultiplayer.Move = Move;
-            Rim3DMultiplayer.Combat = (control, enabled) =>
+            RimVisionMultiplayer.Release = Release;
+            RimVisionMultiplayer.Move = Move;
+            RimVisionMultiplayer.Combat = (control, enabled) =>
             {
                 if (GetBinding(control, out var binding)) SyncCommands.Combat(binding.Pawn, binding.Owner, binding.Token, enabled);
             };
-            Rim3DMultiplayer.Cancel = control =>
+            RimVisionMultiplayer.Cancel = control =>
             {
                 if (GetBinding(control, out var binding)) SyncCommands.Cancel(binding.Pawn, binding.Owner, binding.Token);
             };
-            Rim3DMultiplayer.Send = Send;
-            Rim3DMultiplayer.SendLayerAction = SendLayerAction;
-            Rim3DMultiplayer.SendApiRequest = SendApiRequest;
-            Rim3DMultiplayer.SendCombatInput = (control, command) =>
+            RimVisionMultiplayer.Send = Send;
+            RimVisionMultiplayer.SendLayerAction = SendLayerAction;
+            RimVisionMultiplayer.SendApiRequest = SendApiRequest;
+            RimVisionMultiplayer.SendCombatInput = (control, command) =>
             {
                 if (!GetBinding(control, out var binding)) return;
                 SendActionPosition(binding, control);
                 SyncCommands.CombatInput(binding.Pawn, binding.Owner, binding.Token, command);
             };
-            Rim3DMultiplayer.SendOverviewPlace = SyncCommands.OverviewPlace;
-            Rim3DMultiplayer.SendColonyOrder = SendColonyOrder;
-            Rim3DMultiplayer.GetPosition = Position;
-            Rim3DMultiplayer.MapTicks = MultiplayerControlPausePatch.MapTicks;
-            Rim3DMultiplayer.GetController = pawn => RimVisionControl.MapFor(pawn)?.GetComponent<ControlSessions>()?.Find(pawn)?.Controller;
-            Rim3DMultiplayer.GetAim = Aim;
-            Rim3DMultiplayer.GetWeaponAiming = WeaponAiming;
-            Rim3DMultiplayer.Notice = Notice;
-            Rim3DMultiplayer.GrowingZoneCreated = (pawn, zone) =>
+            RimVisionMultiplayer.SendOverviewPlace = SyncCommands.OverviewPlace;
+            RimVisionMultiplayer.SendColonyOrder = SendColonyOrder;
+            RimVisionMultiplayer.GetPosition = Position;
+            RimVisionMultiplayer.MapTicks = MultiplayerControlPausePatch.MapTicks;
+            RimVisionMultiplayer.GetController = pawn => RimVisionControl.MapFor(pawn)?.GetComponent<ControlSessions>()?.Find(pawn)?.Controller;
+            RimVisionMultiplayer.GetAim = Aim;
+            RimVisionMultiplayer.GetWeaponAiming = WeaponAiming;
+            RimVisionMultiplayer.Notice = Notice;
+            RimVisionMultiplayer.GrowingZoneCreated = (pawn, zone) =>
             {
                 if (IsLocalPawn(pawn)) LocalView.NotifyGrowingZoneCreated(zone);
             };
-            Rim3DMultiplayer.SowingResult = (pawn, cell, jobId, started) =>
+            RimVisionMultiplayer.SowingResult = (pawn, cell, jobId, started) =>
             {
                 if (IsLocalPawn(pawn)) LocalView.NotifySowingResult(cell, jobId, started);
             };
-            Rim3DMultiplayer.TogglePause = TogglePause;
-            Rim3DMultiplayer.IsHost = () => MP.IsHosting;
-            Rim3DMultiplayer.MinigameRewardsAllowed = () =>
+            RimVisionMultiplayer.TogglePause = TogglePause;
+            RimVisionMultiplayer.IsHost = () => MP.IsHosting;
+            RimVisionMultiplayer.MinigameRewardsAllowed = () =>
                 Current.Game?.GetComponent<HostMovementSettings>()?.MinigameRewardsAllowed == true;
-            Rim3DMultiplayer.MinigameRewardMultiplier = kind =>
+            RimVisionMultiplayer.MinigameRewardMultiplier = kind =>
                 Current.Game?.GetComponent<HostMovementSettings>()?.MinigameRewardMultiplier(kind) ?? 1;
-            Rim3DMultiplayer.MinigameTickRate = MultiplayerControlPausePatch.TickRate;
-            Rim3DMultiplayer.MinigameReward = (control, jobId, toilIndex, milestone) =>
+            RimVisionMultiplayer.MinigameTickRate = MultiplayerControlPausePatch.TickRate;
+            RimVisionMultiplayer.MinigameReward = (control, jobId, toilIndex, milestone) =>
             {
                 if (MP.InInterface && GetBinding(control, out var binding))
                     SyncCommands.MinigameReward(binding.Pawn, binding.Owner, binding.Token, jobId, toilIndex, milestone);
             };
-            Rim3DMultiplayer.PawnLockEnabled = () =>
+            RimVisionMultiplayer.PawnLockEnabled = () =>
                 Current.Game?.GetComponent<HostMovementSettings>()?.PawnLockEnabled == true;
-            Rim3DMultiplayer.PawnAllowed = pawn =>
+            RimVisionMultiplayer.PawnAllowed = pawn =>
                 Current.Game?.GetComponent<HostMovementSettings>()?.AllowsPawn(MP.PlayerName, pawn) != false;
-            Rim3DMultiplayer.CompassDisabled = () =>
+            RimVisionMultiplayer.CompassDisabled = () =>
                 Current.Game?.GetComponent<HostMovementSettings>()?.CompassDisabled == true;
-            Rim3DMultiplayer.ShootWhileRunningAllowed = () =>
+            RimVisionMultiplayer.ShootWhileRunningAllowed = () =>
                 Current.Game?.GetComponent<HostMovementSettings>()?.ShootWhileRunningAllowed == true;
-            Rim3DMultiplayer.PlantSlowdownDisabled = () =>
+            RimVisionMultiplayer.PlantSlowdownDisabled = () =>
                 Current.Game?.GetComponent<HostMovementSettings>()?.DisablePlantSlowdown == true;
-            Rim3DMultiplayer.ActionAccelerationEnabled = map => map?.GetComponent<ControlSessions>()?.ActionAccelerationEnabled == true;
-            Rim3DMultiplayer.ActionAccelerationActive = map => map?.GetComponent<ControlSessions>()?.AcceleratingActions == true;
-            Rim3DMultiplayer.ToggleActionAcceleration = map =>
+            RimVisionMultiplayer.ActionAccelerationEnabled = map => map?.GetComponent<ControlSessions>()?.ActionAccelerationEnabled == true;
+            RimVisionMultiplayer.ActionAccelerationActive = map => map?.GetComponent<ControlSessions>()?.AcceleratingActions == true;
+            RimVisionMultiplayer.ToggleActionAcceleration = map =>
             {
                 if (MP.InInterface && map != null) SyncCommands.ToggleAcceleration(map);
             };
-            Rim3DMultiplayer.ConfirmHit = (pawn, killed) =>
+            RimVisionMultiplayer.ConfirmHit = (pawn, killed) =>
             {
                 if (IsLocalPawn(pawn)) LocalView.ShowMultiplayerShot(true, killed);
             };
-            Rim3DMultiplayer.AnimationEvent = notification => LocalView?.NotifyAnimationEvent(notification);
-            Rim3DMultiplayer.Shot = pawn =>
+            RimVisionMultiplayer.AnimationEvent = notification => LocalView?.NotifyAnimationEvent(notification);
+            RimVisionMultiplayer.Shot = pawn =>
             {
                 if (IsLocalPawn(pawn)) LocalView.ShowMultiplayerShot(false, false);
             };
-            Rim3DMultiplayer.ShotSound = ShotAudio.Enqueue;
+            RimVisionMultiplayer.ShotSound = ShotAudio.Enqueue;
             if (uiSpeed == null || toggleSpeed == null || sendSpeed == null || normalSpeedVote == null)
                 Log.Warning("[RimVision Multiplayer] Multiplayer time-vote UI not found; use Multiplayer's normal time controls.");
         }
@@ -282,8 +282,8 @@ namespace Recovery.Rim3D.Multiplayer
         {
             if (!MP.InInterface) return false;
             if (!PawnControl.CanAcquire(pawn)) return false;
-            if (Rim3DMultiplayer.PawnLocked &&
-                (Rim3DMultiplayer.PawnAllowed?.Invoke(pawn) == false ||
+            if (RimVisionMultiplayer.PawnLocked &&
+                (RimVisionMultiplayer.PawnAllowed?.Invoke(pawn) == false ||
                 bindings.TryGetValue(control, out var currentBinding) && currentBinding.Pawn != pawn)) return false;
             var session = RimVisionControl.MapFor(pawn).GetComponent<ControlSessions>().Find(pawn);
             if (session != null && session.Owner != MP.PlayerName)
@@ -394,7 +394,7 @@ namespace Recovery.Rim3D.Multiplayer
                 {
                     X = input.x, Z = input.y, Yaw = yaw, Pitch = pitch, Sneaking = control.Sneaking,
                     Sprinting = control.Sprinting, Position = binding.Position,
-                    BlockAutomaticPawnSwitch = Rim3DSettings.Current.BlockAutomaticPawnSwitch || Rim3DMultiplayer.PawnLocked
+                    BlockAutomaticPawnSwitch = RimVisionSettings.Current.BlockAutomaticPawnSwitch || RimVisionMultiplayer.PawnLocked
                 });
                 if (extendedLook || binding.ExtendedLook)
                     SyncCommands.NativeAxes(binding.Pawn, binding.Owner, binding.Token, vertical, lookYaw, lookPitch, extendedLook);
@@ -431,7 +431,7 @@ namespace Recovery.Rim3D.Multiplayer
                 finally { Rand.PopState(); }
             }
         }
-        static void Send(MapView view, Rim3DCommand command)
+        static void Send(MapView view, RimVisionCommand command)
         {
             if (!GetBinding(view.Controller, out var binding)) return;
             // Actions use the owner's latest position, including movement since
@@ -635,7 +635,7 @@ namespace Recovery.Rim3D.Multiplayer
         [HarmonyPriority(Priority.Last)]
         static void Postfix(ref bool __result)
         {
-            if (!MP.IsInMultiplayer || !Rim3DMultiplayer.Simulating) return;
+            if (!MP.IsInMultiplayer || !RimVisionMultiplayer.Simulating) return;
             var map = _executingMap() ?? _tickingMap();
             var component = map == null ? null : _asyncTime(map);
             if (component != null) __result = _isPaused(component);
@@ -741,7 +741,7 @@ namespace Recovery.Rim3D.Multiplayer
 
         static Vector3 CursorPosition()
         {
-            var window = Rim3DPreview.Instance?.ActiveWindow;
+            var window = RimVisionPreview.Instance?.ActiveWindow;
             var view = window?.View;
             // Reuse MP's visual packet. A 2D observer sees the cursor at the
             // controlled pawn's feet; closing 3D restores normal mouse coordinates.

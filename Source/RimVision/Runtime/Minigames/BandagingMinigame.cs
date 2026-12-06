@@ -1,7 +1,7 @@
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     sealed class BandagingMinigame : ActivityMinigame
     {
@@ -16,7 +16,7 @@ namespace Recovery.Rim3D
         {
             var skin = new Rect(board.x + 20, board.y + 14, board.width - 40, board.height - 32);
             Widgets.DrawBoxSolid(skin, new Color(.32f, .22f, .2f));
-            Stroke(Point(skin, new Vector2(.37f, .12f)), Point(skin, new Vector2(.6f, .86f)), new Color(.55f, .22f, .22f), 14);
+            Widgets.DrawLine(Point(skin, new Vector2(.37f, .12f)), Point(skin, new Vector2(.6f, .86f)), new Color(.55f, .22f, .22f), 14);
             for (int i = 0; i < 4; i++)
             {
                 float y = skin.y + (.2f + i * .18f) * skin.height;

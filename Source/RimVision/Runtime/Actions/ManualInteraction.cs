@@ -6,7 +6,7 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -183,8 +183,8 @@ namespace Recovery.Rim3D
                 bool cancel = _sowingPawn == _view.ControlledPawn;
                 ClearSowingInput();
                 if (!cancel) return;
-                if (Rim3DMultiplayer.LocalInput)
-                    Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand { Action = Rim3DAction.Work, Kind = "StopSow" });
+                if (RimVisionMultiplayer.LocalInput)
+                    RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand { Action = RimVisionAction.Work, Kind = "StopSow" });
                 else Sow(IntVec3.Invalid, -1, true);
             }
 
@@ -218,16 +218,16 @@ namespace Recovery.Rim3D
                 int jobId = pawn.CurJob?.loadID ?? -1;
                 if (_sowRequestJobId == jobId) return true;
                 _sowRequestJobId = jobId;
-                if (Rim3DMultiplayer.LocalInput)
-                    Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand
-                    { Action = Rim3DAction.Work, Kind = "Sow", Cell = _sowingCell, Count = jobId });
+                if (RimVisionMultiplayer.LocalInput)
+                    RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand
+                    { Action = RimVisionAction.Work, Kind = "Sow", Cell = _sowingCell, Count = jobId });
                 else Sow(_sowingCell, jobId, false);
                 return true;
             }
 
             internal void Sow(IntVec3 cell, int expectedJobId, bool stop)
             {
-                if (Rim3DMultiplayer.LocalInput) return;
+                if (RimVisionMultiplayer.LocalInput) return;
                 var pawn = _view.ControlledPawn;
                 if (stop)
                 {
@@ -236,7 +236,7 @@ namespace Recovery.Rim3D
                     return;
                 }
                 bool started = TrySow(cell, expectedJobId);
-                if (Rim3DMultiplayer.Active) Rim3DMultiplayer.SowingResult?.Invoke(pawn, cell, expectedJobId, started);
+                if (RimVisionMultiplayer.Active) RimVisionMultiplayer.SowingResult?.Invoke(pawn, cell, expectedJobId, started);
                 else SowingResult(cell, expectedJobId, started);
             }
 
@@ -454,7 +454,7 @@ namespace Recovery.Rim3D
 
             internal Job ManualWorkJob(Thing target, string kind)
             {
-                if (Rim3DMultiplayer.LocalInput) return null;
+                if (RimVisionMultiplayer.LocalInput) return null;
                 _view.workFailure = _view.ManualActionFailure(target, kind);
                 if (_view.workFailure != null) return null;
                 bool removeFloor = kind == "Build" && _view.NeedsFloorRemoval(target);

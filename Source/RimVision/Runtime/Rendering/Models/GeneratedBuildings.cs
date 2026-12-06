@@ -4,7 +4,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -316,7 +316,7 @@ namespace Recovery.Rim3D
 
             internal void UpdateGeneratedBuildingSettings()
             {
-                bool enabled = Rim3DSettings.Current.AutoGenerateBuildings;
+                bool enabled = RimVisionSettings.Current.AutoGenerateBuildings;
                 if (_view._lastAutoGenerateBuildings == enabled) return;
                 _view._lastAutoGenerateBuildings = enabled;
                 foreach (var key in _view.chunkRoots.Keys) _view.dirtyChunks.Add(key);
@@ -351,7 +351,7 @@ namespace Recovery.Rim3D
 
             internal GeneratedBuilding GetGeneratedBuilding(Thing thing, Graphic graphic, Material source)
             {
-                if (!Rim3DSettings.Current.AutoGenerateBuildings || thing.def.category != ThingCategory.Building ||
+                if (!RimVisionSettings.Current.AutoGenerateBuildings || thing.def.category != ThingCategory.Building ||
                     thing is Building_Door || graphic is Graphic_Linked || IsGroundSpot(thing.def) ||
                     IsConduit(thing.def) || IsWallTorch(thing) || IsDropPod(thing) ||
                     thing.def.defName == "Vent" || thing.def.defName == "NatureShrine_Large" ||

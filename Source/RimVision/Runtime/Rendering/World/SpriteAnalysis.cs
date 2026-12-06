@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -165,12 +165,12 @@ namespace Recovery.Rim3D
                 if (texture == null) return null;
                 var source = texture as Texture2D;
                 var key = (source, material.mainTextureScale, material.mainTextureOffset, material.color.a);
-                if (source != null && _staticSpriteAnalyses.TryGetValue(key, out var cached) && cached.UpdateCount == source.updateCount)
+                if (source != null && _staticSpriteAnalyses.TryGetValue(key, out var cached) && cached.UpdateCount == TextureRevisions.Read(source))
                     return cached;
                 var analysis = BeginSpriteAnalysis(texture, material.mainTextureScale, material.mainTextureOffset, material.color.a, false);
                 if (source != null)
                 {
-                    analysis.UpdateCount = source.updateCount;
+                    analysis.UpdateCount = TextureRevisions.Read(source);
                     _staticSpriteAnalyses[key] = analysis;
                 }
                 return analysis;

@@ -1,7 +1,7 @@
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     sealed class HarvestMinigame : ActivityMinigame
     {
@@ -34,7 +34,7 @@ namespace Recovery.Rim3D
                 for (int leaf = 0; leaf < 3; leaf++)
                     Widgets.DrawBoxSolid(new Rect(tile.center.x - 14 + leaf % 2 * 12, tile.y + 10 + leaf * 9, 16, 7), tint);
                 if (_plants[i] == 3)
-                    Stroke(new Vector2(tile.center.x - 16, tile.y + 8), new Vector2(tile.center.x + 16, tile.yMax - 8), new Color(.12f, .07f, .08f), 4);
+                    Widgets.DrawLine(new Vector2(tile.center.x - 16, tile.y + 8), new Vector2(tile.center.x + 16, tile.yMax - 8), new Color(.12f, .07f, .08f), 4);
                 if (!CanPlay || !GUI.enabled || !Widgets.ButtonInvisible(tile)) continue;
                 if (_plants[i] != 1) { _mistakes++; Mistake(); continue; }
                 _plants[i] = 0;

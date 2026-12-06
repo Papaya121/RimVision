@@ -2,7 +2,7 @@
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public enum RimVisionHudElement
     {
@@ -99,7 +99,7 @@ namespace Recovery.Rim3D.API
     }
 }
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -116,7 +116,7 @@ namespace Recovery.Rim3D
             internal API.RimVisionHudLayout? GetLayout(API.RimVisionHudElement element)
             {
                 int index = (int)element;
-                return index >= 0 && index < _apiLayouts.Length && !Rim3DSettings.Current.HideInterface && Time.frameCount - _apiLayoutFrames[index] <= 1 && _apiLayouts[index].Visible
+                return index >= 0 && index < _apiLayouts.Length && !RimVisionSettings.Current.HideInterface && Time.frameCount - _apiLayoutFrames[index] <= 1 && _apiLayouts[index].Visible
                     ? (API.RimVisionHudLayout?)_apiLayouts[index] : null;
             }
             internal void ReportHudBounds(API.RimVisionHudElement element, Rect bounds)
@@ -130,7 +130,7 @@ namespace Recovery.Rim3D
             {
                 get
                 {
-                    if (Time.frameCount - _apiHudFrame > 1 || Rim3DSettings.Current.HideInterface) return false;
+                    if (Time.frameCount - _apiHudFrame > 1 || RimVisionSettings.Current.HideInterface) return false;
                     var point = new Vector2(Input.mousePosition.x / Prefs.UIScale, UI.screenHeight - Input.mousePosition.y / Prefs.UIScale);
                     for (int i = 0; i < _apiLayouts.Length; i++)
                     {

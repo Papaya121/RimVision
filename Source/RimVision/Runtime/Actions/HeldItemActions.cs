@@ -6,7 +6,7 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -241,8 +241,8 @@ namespace Recovery.Rim3D
                     _view.ResetCarryInput();
                     _view.ResetManualFireInput();
                     _view.CancelSimulationConstruction();
-                    if (Rim3DMultiplayer.LocalInput)
-                        Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand { Action = Rim3DAction.CancelConstruction });
+                    if (RimVisionMultiplayer.LocalInput)
+                        RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand { Action = RimVisionAction.CancelConstruction });
                     command.ProcessInput(new Event { type = EventType.MouseDown, button = 0 });
                     return;
                 }
@@ -276,7 +276,7 @@ namespace Recovery.Rim3D
             internal void ExecuteHeldItemAction(Thing thing, int action)
             {
                 if (_view.HeldItemActionLabel(thing, action) == null) return;
-                if (_view.SyncAction(Rim3DAction.UseHeldItem, thing, action)) return;
+                if (_view.SyncAction(RimVisionAction.UseHeldItem, thing, action)) return;
                 _view.ResetCarryInput();
                 _view.constructionDef = null;
                 if (action == HeldEat) { _view.IngestFPV(thing); return; }

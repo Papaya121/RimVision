@@ -2,7 +2,7 @@
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public enum RimVisionAttackKind { Ranged, Melee }
 
@@ -65,16 +65,16 @@ namespace Recovery.Rim3D.API
         public static void NotifyShot(Pawn pawn)
         {
             if (pawn == null) return;
-            if (Rim3DMultiplayer.Active && Rim3DMultiplayer.Simulating) Rim3DMultiplayer.Shot?.Invoke(pawn);
+            if (RimVisionMultiplayer.Active && RimVisionMultiplayer.Simulating) RimVisionMultiplayer.Shot?.Invoke(pawn);
             else
             {
-                var view = Rim3DPreview.Instance?.ActiveWindow?.View;
+                var view = RimVisionPreview.Instance?.ActiveWindow?.View;
                 if (view?.ControlledPawn == pawn) view.ShowMultiplayerShot(false, false);
             }
         }
 
         public static bool RequestInput(RimVisionAttackKind kind, RimVisionInputPhase phase, Thing target, IntVec3 cell, Ray aim, int mode = 0) =>
-            Rim3DPreview.Instance?.ActiveWindow?.View?.RequestCombatInput(new RimVisionCombatInputCommand
+            RimVisionPreview.Instance?.ActiveWindow?.View?.RequestCombatInput(new RimVisionCombatInputCommand
             { Kind = kind, Phase = phase, Target = target, Cell = cell, Origin = aim.origin, Direction = aim.direction, Mode = mode }) == true;
 
         internal static bool UsesInputPhases(Pawn pawn, RimVisionAttackKind kind) => InputProvider(pawn, kind) != null;
@@ -109,7 +109,7 @@ namespace Recovery.Rim3D.API
             result = false; reason = null;
             var entry = Resolve(context.Actor, context.Kind, out var failed);
             if (entry == null) return false;
-            if (failed || Rim3DMultiplayer.LocalInput || RimVisionControl.MapFor(context.Actor) != context.Map || context.Map == null ||
+            if (failed || RimVisionMultiplayer.LocalInput || RimVisionControl.MapFor(context.Actor) != context.Map || context.Map == null ||
                 context.Target != null && (!context.Target.Spawned || context.Target.Map != context.Map ||
                     context.Target.Destroyed || context.Target.Position.Fogged(context.Map))) return true;
             try

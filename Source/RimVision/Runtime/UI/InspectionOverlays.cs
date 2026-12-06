@@ -3,7 +3,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -149,8 +149,8 @@ namespace Recovery.Rim3D
                         var color = i == 0 ? Color.red : i == 1 ? Color.yellow :
                             i == 2 ? new Color(.59f, .98f, .59f) : Color.green;
                         var material = _view.PlanMaterial(color);
-                        material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                        material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                        material.SetFloat("_SrcBlend", ModAssets.BlendSrcAlpha);
+                        material.SetFloat("_DstBlend", ModAssets.BlendOneMinusSrcAlpha);
                         material.SetFloat("_ZWrite", 0);
                         material.SetFloat("_SurfaceOpacity", .33f);
                         material.SetOverrideTag("RenderType", "Transparent");
