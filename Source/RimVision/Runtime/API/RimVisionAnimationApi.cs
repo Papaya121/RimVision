@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     [Flags]
     public enum RimVisionPresentationChannels
@@ -22,17 +22,17 @@ namespace Recovery.Rim3D.API
         public float AimBlend { get; }
         public float Recoil { get; }
         public int MeleeStartedTick { get; }
-        public bool Paused => Rim3DMultiplayer.Active ? (Rim3DMultiplayer.MinigameTickRate?.Invoke(Map) ?? 0) <= 0 : Find.TickManager.Paused;
-        public int Tick => Rim3DMultiplayer.Active && Rim3DMultiplayer.MapTicks != null
-            ? Rim3DMultiplayer.MapTicks(Map) : Find.TickManager.TicksGame;
+        public bool Paused => RimVisionMultiplayer.Active ? (RimVisionMultiplayer.MinigameTickRate?.Invoke(Map) ?? 0) <= 0 : Find.TickManager.Paused;
+        public int Tick => RimVisionMultiplayer.Active && RimVisionMultiplayer.MapTicks != null
+            ? RimVisionMultiplayer.MapTicks(Map) : Find.TickManager.TicksGame;
         public float TickFraction => RimVisionPresentation.TickFraction(Map);
         public float DeltaSeconds => Paused ? 0 : Mathf.Min(Time.unscaledDeltaTime, .1f);
         PawnControl Control
         {
             get
             {
-                var view = Rim3DPreview.Instance?.ActiveWindow?.View;
-                return view?.ControlledPawn == Pawn ? view.Controller : Rim3DMultiplayer.GetController?.Invoke(Pawn);
+                var view = RimVisionPreview.Instance?.ActiveWindow?.View;
+                return view?.ControlledPawn == Pawn ? view.Controller : RimVisionMultiplayer.GetController?.Invoke(Pawn);
             }
         }
         public bool Moving => Pawn?.pather?.Moving == true || Control?.Moving == true;

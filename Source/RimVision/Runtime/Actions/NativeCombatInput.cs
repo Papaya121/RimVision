@@ -2,11 +2,11 @@
 using System.Collections.Generic;
 using HarmonyLib;
 using RimWorld;
-using Recovery.Rim3D.API;
+using RimVision.API;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed class RimVisionCombatInputCommand
     {
@@ -40,16 +40,16 @@ namespace Recovery.Rim3D
             internal bool RequestNativeInput(RimVisionCombatInputCommand command)
             {
                 if (command == null || _view._apiDisposed || _view.simulationOnly || _view._visualLayer || !Enum.IsDefined(typeof(RimVisionInputPhase), command.Phase) ||
-                    !Enum.IsDefined(typeof(RimVisionAttackKind), command.Kind) || Rim3DMultiplayer.Simulating || !_view.FirstPerson) return false;
+                    !Enum.IsDefined(typeof(RimVisionAttackKind), command.Kind) || RimVisionMultiplayer.Simulating || !_view.FirstPerson) return false;
                 bool ending = command.Phase == RimVisionInputPhase.Released || command.Phase == RimVisionInputPhase.Cancelled;
                 if (!ending && (!_view.controller.Active || _view.ApiInputBlocked(RimVisionInputChannels.Combat) ||
                     !RimVisionCombat.UsesInputPhases(_view.ControlledPawn, command.Kind))) return false;
                 var copy = new RimVisionCombatInputCommand { Kind = command.Kind, Phase = command.Phase, Target = command.Target,
                     Cell = command.Cell, Origin = command.Origin, Direction = command.Direction, Mode = command.Mode };
-                if (Rim3DMultiplayer.Active)
+                if (RimVisionMultiplayer.Active)
                 {
-                    if (Rim3DMultiplayer.SendCombatInput == null) return false;
-                    Rim3DMultiplayer.SendCombatInput(_view.controller, copy);
+                    if (RimVisionMultiplayer.SendCombatInput == null) return false;
+                    RimVisionMultiplayer.SendCombatInput(_view.controller, copy);
                 }
                 else
                 {
@@ -65,7 +65,7 @@ namespace Recovery.Rim3D
                 while (count-- > 0 && _nativeInputRequests.Count > 0)
                 {
                     var request = _nativeInputRequests.Dequeue();
-                    if (!Rim3DMultiplayer.Active && request.Pawn == _view.ControlledPawn) ExecuteNativeInput(request.Command);
+                    if (!RimVisionMultiplayer.Active && request.Pawn == _view.ControlledPawn) ExecuteNativeInput(request.Command);
                 }
             }
 
@@ -104,7 +104,7 @@ namespace Recovery.Rim3D
 
             internal void ExecuteNativeInput(RimVisionCombatInputCommand command)
             {
-                if (command == null || Rim3DMultiplayer.LocalInput || !Enum.IsDefined(typeof(RimVisionInputPhase), command.Phase) ||
+                if (command == null || RimVisionMultiplayer.LocalInput || !Enum.IsDefined(typeof(RimVisionInputPhase), command.Phase) ||
                     !Enum.IsDefined(typeof(RimVisionAttackKind), command.Kind)) return;
                 if (command.Phase == RimVisionInputPhase.Cancelled || command.Phase == RimVisionInputPhase.Released)
                 {
@@ -137,7 +137,7 @@ namespace Recovery.Rim3D
             internal void TickNativeAttack()
             {
                 var provider = _nativeAttackProvider;
-                if (provider == null || Rim3DMultiplayer.LocalInput) return;
+                if (provider == null || RimVisionMultiplayer.LocalInput) return;
                 var old = _nativeAttackContext;
                 if (!provider.Active || !_view.controller.Active || old.Actor != _view.ControlledPawn ||
                     !old.Actor.Drafted || RimVisionControl.MapFor(old.Actor) != _view.map || Find.TickManager.TicksGame >= _nativeAttackUntil ||
@@ -161,7 +161,7 @@ namespace Recovery.Rim3D
             internal void CancelNativeAttack() => EndNativeAttack(RimVisionInputPhase.Cancelled);
             void EndNativeAttack(RimVisionInputPhase phase)
             {
-                if (Rim3DMultiplayer.LocalInput) return;
+                if (RimVisionMultiplayer.LocalInput) return;
                 var provider = _nativeAttackProvider;
                 var context = _nativeAttackContext;
                 _nativeAttackProvider = null;
@@ -176,8 +176,8 @@ namespace Recovery.Rim3D
     {
         static void Postfix(Map __instance)
         {
-            if (Rim3DMultiplayer.Active) return;
-            var view = Rim3DPreview.Instance?.ActiveWindow?.View;
+            if (RimVisionMultiplayer.Active) return;
+            var view = RimVisionPreview.Instance?.ActiveWindow?.View;
             if (view?.SpatialMap == __instance) view.TickNativeCombatInput();
         }
     }

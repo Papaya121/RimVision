@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     internal static class NativeMouse
     {

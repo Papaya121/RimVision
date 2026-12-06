@@ -6,7 +6,7 @@ using HarmonyLib;
 using RimWorld;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     [HarmonyPatch]
     static class BurnerMapBoundsPatch

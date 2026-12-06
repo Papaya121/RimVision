@@ -1,11 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
-using Recovery.Rim3D.API;
+using RimVision.API;
 using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -17,11 +17,13 @@ namespace Recovery.Rim3D
             readonly HashSet<IntVec3> _spatialCells = new HashSet<IntVec3>();
             readonly HashSet<Thing> _spatialThings = new HashSet<Thing>();
 
-            bool TryRaycastThing(Thing thing, Ray ray, out float hit)
+            bool TryRaycastThing(Thing thing, Ray ray, out float hit, bool pickOpenDoor = false)
             {
                 hit = 0;
                 if (_view._objectPresentation.TryRaycastApiModel(thing, ray, out hit, out bool custom)) return true;
                 if (custom) return false;
+                if (thing is Building_Door door && door.Open)
+                    return pickOpenDoor && TryRaycastOpenDoor(door, ray, out hit);
                 if (thing is Pawn pawn)
                 {
                     var distance = _view.RaycastPawnSprite(pawn, ray, false);
@@ -38,8 +40,8 @@ namespace Recovery.Rim3D
                         (thing.def.graphicData?.texPath?.IndexOf("/Chunk/ChunkStone", StringComparison.OrdinalIgnoreCase) >= 0 ? .54f : .18f) :
                     IsGroundSpot(thing.def) || IsConduit(thing.def) ? .04f :
                     thing is Building_Bed bed ? _view.BedSurfaceHeight(bed) :
-                    thing is Building_Door ? 1.7f : thing.def.Fillage == FillCategory.Full || thing.def.mineable ? 2 : .65f;
-                if (thing is Building_Door door && door.Open) return false;
+                    thing is Building_Door ? 1.7f : thing.def.Fillage == FillCategory.Full || thing.def.mineable ?
+                        _view.SolidBuildingHeight(thing.def) : .65f;
                 center.y = height * .5f;
                 if (thing.def.category == ThingCategory.Item) center.y += _view.GroundThingSurfaceHeight(center);
                 var bounds = new Bounds(center, new Vector3(Mathf.Max(.3f, size.x), height, Mathf.Max(.3f, size.z)));
@@ -47,12 +49,42 @@ namespace Recovery.Rim3D
                 return _view._objectPresentation.TryRaycastOptionalModel(thing, ray, out hit) || bounds.IntersectRay(ray, out hit);
             }
 
+            static bool TryRaycastOpenDoor(Building_Door door, Ray ray, out float hit)
+            {
+                var center = door.TrueCenter();
+                center.y = 0;
+                var inverse = Quaternion.Euler(0, -door.Rotation.AsAngle, 0);
+                var localRay = new Ray(inverse * (ray.origin - center), inverse * ray.direction);
+                float nearest = float.PositiveInfinity;
+                Check(WorldGeometry.DoorJambBounds(door, -1));
+                Check(WorldGeometry.DoorJambBounds(door, 1));
+                if (door.def.defName != "FenceGate")
+                {
+                    Check(WorldGeometry.DoorHeaderBounds(door));
+                    var panel = WorldGeometry.DoorPanelBounds(door);
+                    float offset = WorldGeometry.DoorPanelOffset(door);
+                    panel.center = new Vector3(-offset, panel.center.y, 0);
+                    Check(panel);
+                    panel.center = new Vector3(offset, panel.center.y, 0);
+                    Check(panel);
+                }
+                hit = nearest;
+                return nearest < float.PositiveInfinity;
+
+                void Check(Bounds bounds)
+                {
+                    if (bounds.IntersectRay(localRay, out float distance) && distance < nearest)
+                        nearest = distance;
+                }
+            }
+
             internal bool TryPickSpatial(Ray ray, float maximumDistance, Pawn excludedPawn, out RimVisionSpatialHit hit, RimVisionPickFilter filter)
             {
                 hit = default;
                 float closest = maximumDistance;
                 bool found = (filter.Mask & RimVisionPickMask.Floor) != 0 && TrySurface(ray, 0, false, ref closest, ref hit);
-                found = (filter.Mask & RimVisionPickMask.Roof) != 0 && TrySurface(ray, _view.SpatialRoofHeight, true, ref closest, ref hit) || found;
+                float roofSurface = ray.direction.y > 0 ? _view.SpatialCeilingHeight : _view.SpatialRoofHeight;
+                found = (filter.Mask & RimVisionPickMask.Roof) != 0 && TrySurface(ray, roofSurface, true, ref closest, ref hit) || found;
                 _spatialCells.Clear();
                 _spatialThings.Clear();
                 for (float distance = 0; distance <= closest; distance += .4f)

@@ -4,9 +4,9 @@ using HarmonyLib;
 using RimWorld;
 using UnityEngine;
 using Verse;
-using Recovery.Rim3D.API;
+using RimVision.API;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     internal sealed class OrderController : IDisposable
     {
@@ -182,10 +182,10 @@ namespace Recovery.Rim3D
             Array.Sort(cells, (a, b) => a.z != b.z ? a.z.CompareTo(b.z) : a.x.CompareTo(b.x));
             Array.Sort(things, (a, b) => a.thingIDNumber.CompareTo(b.thingIDNumber));
             var order = new ColonyOrder { Map = Map, Tool = Tool, Cells = cells, Targets = things, Area = Area, Zone = Zone };
-            if (Rim3DMultiplayer.Active)
+            if (RimVisionMultiplayer.Active)
             {
-                if (Rim3DMultiplayer.SendColonyOrder == null) { _notice("Rim3D_OrdersAdapterRequired".Translate()); return; }
-                Rim3DMultiplayer.SendColonyOrder(_control, order);
+                if (RimVisionMultiplayer.SendColonyOrder == null) { _notice("Rim3D_OrdersAdapterRequired".Translate()); return; }
+                RimVisionMultiplayer.SendColonyOrder(_control, order);
             }
             else _requests.Enqueue((_control.Pawn, order));
             ClearSelection();
@@ -196,7 +196,7 @@ namespace Recovery.Rim3D
             while (_requests.Count > 0)
             {
                 var request = _requests.Dequeue();
-                if (Rim3DMultiplayer.Active || request.Pawn != _control.Pawn || !_control.Active) continue;
+                if (RimVisionMultiplayer.Active || request.Pawn != _control.Pawn || !_control.Active) continue;
                 int count = OrderExecutor.Execute(_control, request.Order);
                 _notice((count > 0 ? "Rim3D_OrdersApplied" : "Rim3D_OrdersNoTargets").Translate(count));
             }

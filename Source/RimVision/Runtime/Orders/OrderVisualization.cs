@@ -4,7 +4,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     internal sealed class OrderVisualization : IDisposable
     {
@@ -57,8 +57,8 @@ namespace Recovery.Rim3D
                 _material = _makeMaterial(new Color(.3f, .95f, .5f));
                 _material.SetFloat("_SurfaceOpacity", .45f);
                 _material.SetFloat("_ZWrite", 0);
-                _material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                _material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                _material.SetFloat("_SrcBlend", ModAssets.BlendSrcAlpha);
+                _material.SetFloat("_DstBlend", ModAssets.BlendOneMinusSrcAlpha);
                 _material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
                 _object = _makeMesh(_material, _geometry, "Colony order preview");
                 _object.transform.SetParent(_root, false);

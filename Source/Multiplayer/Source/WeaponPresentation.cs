@@ -4,7 +4,7 @@ using HarmonyLib;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.Multiplayer
+namespace RimVision.Multiplayer
 {
     // Reuse vanilla aiming in the normal 2D view, without replacing apparel
     // extras or creating a gameplay stance that could block manual shooting.

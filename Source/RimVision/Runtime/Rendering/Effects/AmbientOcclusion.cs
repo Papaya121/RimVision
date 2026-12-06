@@ -1,8 +1,9 @@
+#if UNITY_EDITOR
 using UnityEngine;
 using UnityEngine.Rendering;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     internal sealed class AmbientOcclusion
     {
@@ -67,12 +68,15 @@ namespace Recovery.Rim3D
                         throw new System.InvalidOperationException("Cannot create AO textures.");
                     _draw = new CommandBuffer { name = "RimVision ambient occlusion" };
                     _draw.GetTemporaryRT(_rawTexture, width, height, 0, FilterMode.Bilinear,
-                        RenderTextureFormat.R8, RenderTextureReadWrite.Linear);
+                        RenderTextureFormat.R8);
                     _draw.Blit(BuiltinRenderTextureType.None, _rawTexture, _material, 0);
                     _draw.Blit(_rawTexture, _occlusion, _material, 1);
                     _draw.ReleaseTemporaryRT(_rawTexture);
                     _draw.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
                     _camera.AddCommandBuffer(CameraEvent.AfterDepthTexture, _draw);
+                    var attached = _camera.GetCommandBuffers(CameraEvent.AfterDepthTexture);
+                    if (attached == null || System.Array.IndexOf(attached, _draw) < 0)
+                        throw new System.NotSupportedException("The camera cannot submit the ambient occlusion depth pass.");
                     _material.SetTexture(_aoTexture, _occlusion);
                 }
                 var projection = GL.GetGPUProjectionMatrix(_camera.projectionMatrix, true);
@@ -184,3 +188,4 @@ namespace Recovery.Rim3D
         }
     }
 }
+#endif

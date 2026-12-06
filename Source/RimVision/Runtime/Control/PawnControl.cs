@@ -6,11 +6,11 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public enum PawnControlState { Manual, Action, GoingToBed, Sleeping, LyingAwake }
 
-    public sealed class JobDriver_Rim3DResearch : JobDriver_Research
+    public sealed class JobDriver_RimVisionResearch : JobDriver_Research
     {
         protected override IEnumerable<Toil> MakeNewToils()
         {
@@ -23,7 +23,7 @@ namespace Recovery.Rim3D
         }
     }
 
-    public sealed class JobDriver_Rim3DBuild : JobDriver_ConstructFinishFrame
+    public sealed class JobDriver_RimVisionBuild : JobDriver_ConstructFinishFrame
     {
         protected override IEnumerable<Toil> MakeNewToils()
         {
@@ -43,7 +43,7 @@ namespace Recovery.Rim3D
 
     // Retain native bed reservations, rest gain and wake conditions, but leave
     // the pawn in bed after waking until the player requests movement.
-    public sealed class JobDriver_Rim3DSleep : JobDriver_LayDown
+    public sealed class JobDriver_RimVisionSleep : JobDriver_LayDown
     {
         bool wokeUp;
         public override bool LookForOtherJobs => false;
@@ -140,7 +140,7 @@ namespace Recovery.Rim3D
         }
     }
 
-    public sealed class JobDriver_Rim3DControl : JobDriver
+    public sealed class JobDriver_RimVisionControl : JobDriver
     {
         public override bool TryMakePreToilReservations(bool errorOnFailed) => true;
         protected override IEnumerable<Toil> MakeNewToils()
@@ -151,7 +151,7 @@ namespace Recovery.Rim3D
             toil.initAction = () => pawn.pather.StopDead();
             toil.tickIntervalAction = delta =>
             {
-                if (Rim3DMultiplayer.Active && Rim3DMultiplayer.GetController?.Invoke(pawn)?.Pawn != pawn)
+                if (RimVisionMultiplayer.Active && RimVisionMultiplayer.GetController?.Invoke(pawn)?.Pawn != pawn)
                 {
                     EndJobWith(JobCondition.InterruptForced);
                     return;
@@ -183,8 +183,8 @@ namespace Recovery.Rim3D
         internal static PawnControl ForPawn(Pawn pawn)
         {
             if (pawn == null) return null;
-            var control = Rim3DMultiplayer.Active ? Rim3DMultiplayer.GetController?.Invoke(pawn)
-                : Rim3DPreview.Instance?.ActiveWindow?.View?.Controller;
+            var control = RimVisionMultiplayer.Active ? RimVisionMultiplayer.GetController?.Invoke(pawn)
+                : RimVisionPreview.Instance?.ActiveWindow?.View?.Controller;
             return control?.Pawn == pawn && control.Active && !control.presentationOnly && !control.HasNativeControl ? control : null;
         }
 
@@ -312,11 +312,11 @@ namespace Recovery.Rim3D
             (Pawn.CurJob.def == JobDefOf.Sow || Pawn.CurJob.def == JobDefOf.ManTurret ||
              Pawn.CurJob.def == JobDefOf.Clean || API.RimVisionSpatial.NativePath(Pawn, Pawn.CurJob));
         public bool IsActing => followingAction && Pawn?.CurJob != null && Pawn.CurJob.loadID == actionJobId;
-        public bool IsResting => Pawn?.jobs?.curDriver is JobDriver_Rim3DSleep;
+        public bool IsResting => Pawn?.jobs?.curDriver is JobDriver_RimVisionSleep;
         public static bool IsSleeping(Pawn pawn) => pawn?.jobs?.curDriver?.asleep == true;
         public static void RetainSleepingPosture(Pawn pawn)
         {
-            if (Rim3DMultiplayer.LocalInput || API.RimVisionControl.Resolve(pawn).Selected) return;
+            if (RimVisionMultiplayer.LocalInput || API.RimVisionControl.Resolve(pawn).Selected) return;
             if (!Eligible(pawn) || !IsSleeping(pawn) || pawn.jobs.curDriver.GetType() != typeof(JobDriver_LayDown)) return;
             var def = DefDatabase<JobDef>.GetNamedSilentFail("Recovery_Rim3DSleep");
             if (def == null || !pawn.jobs.IsCurrentJobPlayerInterruptible()) return;
@@ -368,7 +368,7 @@ namespace Recovery.Rim3D
 
         public bool Acquire(Pawn pawn)
         {
-            if (Rim3DMultiplayer.LocalInput) return Rim3DMultiplayer.Acquire?.Invoke(this, pawn) == true;
+            if (RimVisionMultiplayer.LocalInput) return RimVisionMultiplayer.Acquire?.Invoke(this, pawn) == true;
             presentationOnly = false;
             bool observeBreak = Observable(pawn) && pawn.IsColonist && pawn.InMentalState;
             if (!observeBreak && !Eligible(pawn)) { Status = "Rim3D_PawnUnavailable".Translate().ToString(); return false; }
@@ -377,7 +377,7 @@ namespace Recovery.Rim3D
             { Status = "Rim3D_PawnUninterruptible".Translate().ToString(); return false; }
             var def = DefDatabase<JobDef>.GetNamedSilentFail("Recovery_Rim3DControl");
             if (def == null) { Status = "Rim3D_ReloadControlJob".Translate().ToString(); return false; }
-            def.driverClass = typeof(JobDriver_Rim3DControl);
+            def.driverClass = typeof(JobDriver_RimVisionControl);
             def.casualInterruptible = false;
             def.suspendable = false;
             def.neverFleeFromEnemies = true;
@@ -392,7 +392,7 @@ namespace Recovery.Rim3D
             initiallyDrafted = pawn.Drafted;
             initiallyFireAtWill = pawn.drafter?.FireAtWill ?? true;
             var nativeEntry = API.RimVisionControl.Resolve(pawn);
-            Position = nativeEntry.Selected && nativeEntry.Context.Valid ? nativeEntry.Position() : Rim3DMultiplayer.PawnPosition(pawn);
+            Position = nativeEntry.Selected && nativeEntry.Context.Valid ? nativeEntry.Position() : RimVisionMultiplayer.PawnPosition(pawn);
             if (!nativeEntry.Selected) Position = new Vector3(Position.x, 0, Position.z);
             enteredFrom = IntVec3.Invalid; cellsSinceClamor = 0;
             Stamina = 1; exhausted = Sneaking = Sprinting = false;
@@ -441,7 +441,7 @@ namespace Recovery.Rim3D
         public bool OrderAction(Job job)
         {
             // Jobs must be created inside the synchronized action, never in UI.
-            if (Rim3DMultiplayer.LocalInput)
+            if (RimVisionMultiplayer.LocalInput)
             {
                 if (job != null) JobMaker.ReturnToPool(job);
                 return false;
@@ -566,7 +566,7 @@ namespace Recovery.Rim3D
 
         public bool OrderSleep(Building_Bed bed)
         {
-            if (Rim3DMultiplayer.LocalInput) return false;
+            if (RimVisionMultiplayer.LocalInput) return false;
             RefreshNativeControl();
             if (HasNativeControl) return false;
             if (!Active || IsResting || !CanSleepInBed(Pawn, bed) || Pawn.needs?.rest == null ||
@@ -605,7 +605,7 @@ namespace Recovery.Rim3D
 
         public void MaintainControl()
         {
-            if (Rim3DMultiplayer.LocalInput) return;
+            if (RimVisionMultiplayer.LocalInput) return;
             RefreshNativeControl();
             if (!Active) return;
             if (HasNativeControl)
@@ -618,7 +618,7 @@ namespace Recovery.Rim3D
             if (IsResting)
             {
                 if (!WaitingForManualApproach)
-                { Position = Rim3DMultiplayer.PawnPosition(Pawn); Position = new Vector3(Position.x, 0, Position.z); }
+                { Position = RimVisionMultiplayer.PawnPosition(Pawn); Position = new Vector3(Position.x, 0, Position.z); }
                 return;
             }
             var currentJob = Pawn.CurJob;
@@ -648,7 +648,7 @@ namespace Recovery.Rim3D
 
         public void ReturnToManual()
         {
-            if (Rim3DMultiplayer.LocalInput) { Rim3DMultiplayer.Cancel?.Invoke(this); return; }
+            if (RimVisionMultiplayer.LocalInput) { RimVisionMultiplayer.Cancel?.Invoke(this); return; }
             RefreshNativeControl();
             if (HasNativeControl) { NativeCommand(null); return; }
             if (Pawn == null || !Eligible(Pawn)) return;
@@ -676,7 +676,7 @@ namespace Recovery.Rim3D
         {
             if (enabled && !CanUseCombatSkill(Pawn, SkillDefOf.Melee) && !CanUseCombatSkill(Pawn, SkillDefOf.Shooting))
             { Status = "Rim3D_CombatDisabled".Translate().ToString(); return; }
-            if (Rim3DMultiplayer.LocalInput) { Status = ""; Rim3DMultiplayer.Combat?.Invoke(this, enabled); return; }
+            if (RimVisionMultiplayer.LocalInput) { Status = ""; RimVisionMultiplayer.Combat?.Invoke(this, enabled); return; }
             RefreshNativeControl();
             if (HasNativeControl) { NativeCommand(null, enabled); return; }
             if (Pawn?.drafter == null) return;
@@ -750,9 +750,9 @@ namespace Recovery.Rim3D
             int? waterOverride = Pawn_PathFollower.GetPawnCellBaseCostOverride(Pawn, cell);
             float cost = Pawn.TicksPerMoveCardinal + Pawn.Map.pathing.For(Pawn).pathGrid.CalculatedCostAt(
                 cell, false, IntVec3.Invalid, waterOverride);
-            bool ignorePlants = Rim3DMultiplayer.Active
-                ? Rim3DMultiplayer.PlantSlowdownDisabled?.Invoke() == true
-                : Rim3DSettings.Current.DisablePlantSlowdown;
+            bool ignorePlants = RimVisionMultiplayer.Active
+                ? RimVisionMultiplayer.PlantSlowdownDisabled?.Invoke() == true
+                : RimVisionSettings.Current.DisablePlantSlowdown;
             if (ignorePlants) cost -= PlantMovementPenalty(cell, terrain, waterOverride);
             var edifice = cell.GetEdifice(Pawn.Map);
             if (edifice != null) cost += (int)edifice.PathWalkCostFor(Pawn);
@@ -873,7 +873,7 @@ namespace Recovery.Rim3D
 
         public void ApplyClientPosition(Vector3 position)
         {
-            if (!Rim3DMultiplayer.Simulating || HasNativeControl || !Active || ((IsActing || IsResting) && !WaitingForManualApproach) ||
+            if (!RimVisionMultiplayer.Simulating || HasNativeControl || !Active || ((IsActing || IsResting) && !WaitingForManualApproach) ||
                 Find.TickManager.Paused || Pawn.stances.FullBodyBusy || !Cell(position).InBounds(Pawn.Map) ||
                 !CanOccupy(position, false)) return;
             SetPosition(new Vector3(position.x, 0, position.z));
@@ -884,13 +884,13 @@ namespace Recovery.Rim3D
         {
             var previous = Position;
             MoveCore(input, yaw, deltaSeconds, movePosition);
-            if (deltaSeconds > 0 && (!Rim3DMultiplayer.LocalInput || !HasNativeControl))
+            if (deltaSeconds > 0 && (!RimVisionMultiplayer.LocalInput || !HasNativeControl))
                 Moving = (Position - previous).sqrMagnitude > .00000001f;
         }
 
         void MoveCore(Vector2 input, float yaw, float deltaSeconds, bool movePosition)
         {
-            if (Rim3DMultiplayer.LocalInput) { Rim3DMultiplayer.Move?.Invoke(this, input, yaw); return; }
+            if (RimVisionMultiplayer.LocalInput) { RimVisionMultiplayer.Move?.Invoke(this, input, yaw); return; }
             IsRunning = false;
             if (presentationOnly) { BindPresentation(null); return; }
             RefreshNativeControl();
@@ -917,7 +917,7 @@ namespace Recovery.Rim3D
                     if (Pawn.drafter != null) Pawn.drafter.FireAtWill = initiallyFireAtWill;
                 }
                 Sneaking = Sprinting = false;
-                Position = Rim3DMultiplayer.PawnPosition(Pawn);
+                Position = RimVisionMultiplayer.PawnPosition(Pawn);
                 Position = new Vector3(Position.x, 0, Position.z);
                 Status = "Rim3D_ControlInterrupted".Translate().ToString();
                 return;
@@ -1041,7 +1041,7 @@ namespace Recovery.Rim3D
             // native placement when the pawn actually changes cell or lies down.
             if (AutomaticActionPath || Pawn.Position != Cell(Position) || Pawn.GetPosture() != PawnPosture.Standing)
             {
-                Position = Rim3DMultiplayer.Active ? Pawn.Position.ToVector3Shifted() : Rim3DMultiplayer.PawnPosition(Pawn);
+                Position = RimVisionMultiplayer.Active ? Pawn.Position.ToVector3Shifted() : RimVisionMultiplayer.PawnPosition(Pawn);
                 Position = new Vector3(Position.x, 0, Position.z);
             }
             // Native construction moves a pawn aside using cells, while manual
@@ -1058,7 +1058,7 @@ namespace Recovery.Rim3D
         {
             // Multiplayer draws the shared continuous position through its
             // presentation patch; native tweener state is not simulation state.
-            if (Rim3DMultiplayer.Active) return;
+            if (RimVisionMultiplayer.Active) return;
             // Keep the original 2D pawn renderer in the same continuous position as the first-person camera.
             var tweener = Pawn.Drawer.tweener;
             visualPosition.SetValue(tweener, Position);
@@ -1068,13 +1068,13 @@ namespace Recovery.Rim3D
         }
         public void Dispose()
         {
-            if (Rim3DMultiplayer.LocalInput) { Rim3DMultiplayer.Release?.Invoke(this); return; }
+            if (RimVisionMultiplayer.LocalInput) { RimVisionMultiplayer.Release?.Invoke(this); return; }
             if (presentationOnly) { BindPresentation(null); return; }
             var pawn = Pawn;
             bool nativeControl = HasNativeControl || _nativeControl.Selected;
             DetachNativeControl(API.RimVisionControlChange.Released);
             Pawn = null;
-            bool resting = pawn?.jobs?.curDriver is JobDriver_Rim3DSleep;
+            bool resting = pawn?.jobs?.curDriver is JobDriver_RimVisionSleep;
             bool canRestore = Eligible(pawn) && !controlSuspended;
             if (pawn != null && pawn.jobs != null && !resting && canRestore && !nativeControl)
             {

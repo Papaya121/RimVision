@@ -1,7 +1,7 @@
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     sealed class CraftingMinigame : ActivityMinigame
     {
@@ -27,7 +27,7 @@ namespace Recovery.Rim3D
         protected override void DrawBoard(Rect board)
         {
             for (int i = 1; i < _path.Length; i++)
-                Stroke(Point(board, _path[i - 1]), Point(board, _path[i]), i < _next ? Accent : new Color(.25f, .4f, .45f), 9);
+                Widgets.DrawLine(Point(board, _path[i - 1]), Point(board, _path[i]), i < _next ? Accent : new Color(.25f, .4f, .45f), 9);
             for (int i = 0; i < _path.Length; i++)
             {
                 var point = Point(board, _path[i]);

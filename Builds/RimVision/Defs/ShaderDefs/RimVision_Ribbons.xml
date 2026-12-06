@@ -1,0 +1,30 @@
+<Defs>
+  <ShaderDef>
+    <defName>RimVision_CombatTrail</defName>
+    <shaderProgram>
+      <vertexShaderFileName>RimVisionRibbon.vert.glsl</vertexShaderFileName>
+      <fragmentShaderFileName>RimVisionCombatTrail.frag.glsl</fragmentShaderFileName>
+      <transparent>true</transparent>
+      <blendMode>Custom</blendMode>
+      <blendSrcFactor>SrcAlpha</blendSrcFactor>
+      <blendDstFactor>One</blendDstFactor>
+      <depthWrite>false</depthWrite>
+      <cullMode>None</cullMode>
+      <renderQueue>3000</renderQueue>
+    </shaderProgram>
+  </ShaderDef>
+  <ShaderDef>
+    <defName>RimVision_Lightning</defName>
+    <shaderProgram>
+      <vertexShaderFileName>RimVisionRibbon.vert.glsl</vertexShaderFileName>
+      <fragmentShaderFileName>RimVisionLightning.frag.glsl</fragmentShaderFileName>
+      <transparent>true</transparent>
+      <blendMode>Custom</blendMode>
+      <blendSrcFactor>SrcAlpha</blendSrcFactor>
+      <blendDstFactor>One</blendDstFactor>
+      <depthWrite>false</depthWrite>
+      <cullMode>None</cullMode>
+      <renderQueue>3010</renderQueue>
+    </shaderProgram>
+  </ShaderDef>
+</Defs>

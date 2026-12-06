@@ -6,16 +6,16 @@ using HarmonyLib;
 using RimWorld;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     // Keep cheats out of the shipped mod and avoid modifying save data or global god mode.
     internal static class EditorSandbox
     {
         internal static bool UnlockAll => Current.ProgramState == ProgramState.Playing &&
-            Rim3DPreview.Instance != null && Rim3DPreview.Instance.UnlockAllResearchAndBuildings;
+            RimVisionPreview.Instance != null && RimVisionPreview.Instance.UnlockAllResearchAndBuildings;
 
         static bool InstantPlacement() => DebugSettings.godMode ||
-            (Rim3DPreview.Instance != null && Rim3DPreview.Instance.InstantConstruction);
+            (RimVisionPreview.Instance != null && RimVisionPreview.Instance.InstantConstruction);
 
         internal static IEnumerable<CodeInstruction> ReplaceGodMode(IEnumerable<CodeInstruction> instructions)
         {

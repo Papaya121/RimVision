@@ -6,7 +6,7 @@ using RimWorld;
 using RimWorld.Planet;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed class NeighborMaps : GameComponent
     {
@@ -39,16 +39,16 @@ namespace Recovery.Rim3D
 
         public override void GameComponentUpdate()
         {
-            if (_pending || !Rim3DSettings.Current.NeighborMaps ||
+            if (_pending || !RimVisionSettings.Current.NeighborMaps ||
                 UnityEngine.Time.unscaledTime < _nextCheck ||
                 Current.ProgramState != ProgramState.Playing || LongEventHandler.ShouldWaitForEvent) return;
             _nextCheck = UnityEngine.Time.unscaledTime + 1;
             var source = Verse.Find.CurrentMap;
             if (!CanPrepare(source) || _failedSources.Contains(source.uniqueID) || Complete(source)) return;
-            if (Rim3DMultiplayer.Active)
+            if (RimVisionMultiplayer.Active)
             {
-                if (Rim3DMultiplayer.IsHost?.Invoke() == true)
-                    Rim3DMultiplayer.PrepareNeighborMaps?.Invoke(source);
+                if (RimVisionMultiplayer.IsHost?.Invoke() == true)
+                    RimVisionMultiplayer.PrepareNeighborMaps?.Invoke(source);
             }
             else Prepare(source);
         }
@@ -56,7 +56,7 @@ namespace Recovery.Rim3D
         public void Prepare(Map source)
         {
             if (_pending || Current.Game != _game || !CanPrepare(source) ||
-                !_game.Maps.Contains(source) || Complete(source) || Rim3DMultiplayer.LocalInput) return;
+                !_game.Maps.Contains(source) || Complete(source) || RimVisionMultiplayer.LocalInput) return;
             if (_game.Maps.Count > 119)
             {
                 _failedSources.Add(source.uniqueID);

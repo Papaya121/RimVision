@@ -3,11 +3,11 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
-        readonly Queue<(Map Map, Rim3DCommand Command)> _overviewPlacements = new Queue<(Map, Rim3DCommand)>();
+        readonly Queue<(Map Map, RimVisionCommand Command)> _overviewPlacements = new Queue<(Map, RimVisionCommand)>();
         MapView _overviewPreviewScene;
         MapView _overviewDragScene;
 
@@ -102,8 +102,8 @@ namespace Recovery.Rim3D
                 var request = _overviewPlacements.Dequeue();
                 if (request.Map == null || !Current.Game.Maps.Contains(request.Map)) continue;
                 var command = request.Command;
-                if (Rim3DMultiplayer.Active)
-                    Rim3DMultiplayer.SendOverviewPlace?.Invoke(request.Map, command.BuildDef, command.Stuff, command.Cell, command.Rotation);
+                if (RimVisionMultiplayer.Active)
+                    RimVisionMultiplayer.SendOverviewPlace?.Invoke(request.Map, command.BuildDef, command.Stuff, command.Cell, command.Rotation);
                 else ExecuteOverviewPlacement(request.Map, command.BuildDef, command.Stuff, command.Cell, command.Rotation);
             }
         }
@@ -112,7 +112,7 @@ namespace Recovery.Rim3D
         {
             if (Current.Game == null || targetMap == null || !Current.Game.Maps.Contains(targetMap) || def == null ||
                 !def.BuildableByPlayer || !cell.InBounds(targetMap) ||
-                Rim3DMultiplayer.LocalInput || def.MadeFromStuff && (stuff?.IsStuff != true || !stuff.stuffProps.CanMake(def))) return false;
+                RimVisionMultiplayer.LocalInput || def.MadeFromStuff && (stuff?.IsStuff != true || !stuff.stuffProps.CanMake(def))) return false;
             Map previousMap = Current.Game.CurrentMap;
             try
             {
@@ -148,7 +148,7 @@ namespace Recovery.Rim3D
                     if (!candidate.InBounds(_view.map)) continue;
                     var report = _view.buildTool.CanDesignateCell(candidate);
                     if (!report.Accepted) { if (!terrain) _view.SayAction(report.Reason); continue; }
-                    owner._overviewPlacements.Enqueue((_view.map, new Rim3DCommand { Action = Rim3DAction.Place,
+                    owner._overviewPlacements.Enqueue((_view.map, new RimVisionCommand { Action = RimVisionAction.Place,
                         BuildDef = _view.buildTool.PlacingDef, Stuff = _view.buildTool.StuffDef,
                         Cell = candidate, Rotation = _view.buildRotation }));
                 }

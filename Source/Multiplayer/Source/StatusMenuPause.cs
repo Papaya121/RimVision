@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using Multiplayer.API;
-using Recovery.Rim3D;
+using RimVision;
 using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.Multiplayer
+namespace RimVision.Multiplayer
 {
     public sealed class StatusMenuPause : GameComponent
     {
@@ -77,7 +77,7 @@ namespace Recovery.Rim3D.Multiplayer
         {
             if (!MP.IsInMultiplayer || !MP.InInterface) return;
             float now = Time.unscaledTime;
-            var window = Rim3DPreview.Instance?.ActiveWindow;
+            var window = RimVisionPreview.Instance?.ActiveWindow;
             bool open = window?.IsOpen == true && window.View?.StatusMenuOpen == true;
             string owner = MP.PlayerName;
             if (!_sentMenu || open != _lastMenuOpen ||

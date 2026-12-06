@@ -4,7 +4,7 @@ using HarmonyLib;
 using Multiplayer.API;
 using Verse;
 
-namespace Recovery.Rim3D.Multiplayer
+namespace RimVision.Multiplayer
 {
     [HarmonyPatch(typeof(Command_SetPlantToGrow), "WarnAsAppropriate")]
     static class PlantSelectionFeedback

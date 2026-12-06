@@ -3,7 +3,7 @@ using HarmonyLib;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public enum RimVisionLifecycleKind { Opened, Closing, MapChanged, ControlAcquired, ControlReleased, CarrierChanged, Paused, Resumed }
     public enum RimVisionViewCloseReason { ViewClosed, MapChanged, MapRemoved, RegistrationRemoved, CallbackFailed }
@@ -30,7 +30,7 @@ namespace Recovery.Rim3D.API
         internal RimVisionAnimationEvent(Pawn pawn, Thing item, RimVisionAnimationEventKind kind, RimVisionAnimationPhase phase, float progress, float magnitude)
         { Pawn = pawn; Item = item; Kind = kind; Phase = phase; Progress = Mathf.Clamp01(progress); Magnitude = magnitude;
             var map = RimVisionControl.MapFor(pawn);
-            Tick = map != null && Rim3DMultiplayer.Active && Rim3DMultiplayer.MapTicks != null ? Rim3DMultiplayer.MapTicks(map) : Find.TickManager?.TicksGame ?? 0;
+            Tick = map != null && RimVisionMultiplayer.Active && RimVisionMultiplayer.MapTicks != null ? RimVisionMultiplayer.MapTicks(map) : Find.TickManager?.TicksGame ?? 0;
         }
     }
     public static partial class RimVisionPresentation
@@ -41,13 +41,13 @@ namespace Recovery.Rim3D.API
             if (pawn == null || !Enum.IsDefined(typeof(RimVisionAnimationEventKind), kind) || !Enum.IsDefined(typeof(RimVisionAnimationPhase), phase) ||
                 !RimVisionControl.Finite(progress) || !RimVisionControl.Finite(magnitude)) return;
             var notification = new RimVisionAnimationEvent(pawn, item, kind, phase, progress, magnitude);
-            if (Rim3DMultiplayer.Active && Rim3DMultiplayer.GameExecution) Rim3DMultiplayer.AnimationEvent?.Invoke(notification);
-            else Rim3DPreview.Instance?.ActiveWindow?.View?.NotifyAnimationEvent(notification);
+            if (RimVisionMultiplayer.Active && RimVisionMultiplayer.GameExecution) RimVisionMultiplayer.AnimationEvent?.Invoke(notification);
+            else RimVisionPreview.Instance?.ActiveWindow?.View?.NotifyAnimationEvent(notification);
         }
     }
 }
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {

@@ -2,7 +2,7 @@ using RimWorld;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -41,7 +41,7 @@ namespace Recovery.Rim3D
             internal void ArrestFPV(Pawn target)
             {
                 if (!_view.CanArrestFPV(target)) { _view.SayAction("Rim3D_ActionUnavailable".Translate().ToString()); return; }
-                if (_view.SyncAction(Rim3DAction.Arrest, target)) return;
+                if (_view.SyncAction(RimVisionAction.Arrest, target)) return;
                 var pawn = _view.ControlledPawn;
                 var bed = RestUtility.FindBedFor(target, pawn, false, false, GuestStatus.Prisoner) ??
                     RestUtility.FindBedFor(target, pawn, false, true, GuestStatus.Prisoner);
@@ -56,7 +56,7 @@ namespace Recovery.Rim3D
                 job.count = 1;
                 if (!_view.controller.OrderAction(job)) { _view.SayAction(_view.controller.Status); return; }
                 // The native driver handles resistance, faction relations and prisoner status.
-                if (!Rim3DMultiplayer.Active && target.Faction != null &&
+                if (!RimVisionMultiplayer.Active && target.Faction != null &&
                     (target.Faction != Faction.OfPlayer && !target.Faction.Hidden || QuestUtility.IsQuestLodger(target)))
                     TutorUtility.DoModalDialogIfNotKnown(ConceptDefOf.ArrestingCreatesEnemies,
                         target.GetAcceptArrestChance(pawn).ToStringPercent());

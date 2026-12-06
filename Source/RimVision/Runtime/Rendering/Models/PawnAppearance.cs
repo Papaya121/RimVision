@@ -4,7 +4,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -49,7 +49,7 @@ namespace Recovery.Rim3D
 
         void EnsurePawnCaptureTexture(ref RenderTexture texture, Pawn pawn, Rot4 facing, bool headOnly)
         {
-            int limit = Mathf.Min(Mathf.Clamp(Rim3DSettings.Current.MaxPawnTextureResolution, 128, 4096),
+            int limit = Mathf.Min(Mathf.Clamp(RimVisionSettings.Current.MaxPawnTextureResolution, 128, 4096),
                 SystemInfo.maxTextureSize);
             int width = Mathf.Min(PawnSourceResolution(pawn, facing), headOnly ? limit : limit * 4 / 5);
             int height = headOnly ? width : Mathf.RoundToInt(width * 1.25f);
@@ -73,6 +73,7 @@ namespace Recovery.Rim3D
             public readonly PawnDirection[] Directions = new PawnDirection[4];
             public Material Material;
             public Mesh Mesh;
+            public Transform Shadow;
             public int Direction = -1;
             public bool Prone;
             public bool HeadOnly;
@@ -140,7 +141,7 @@ namespace Recovery.Rim3D
             if (bed != null) bounds.Encapsulate(root.transform.position + bed.TrueCenter() + Vector3.up * 2);
             if (workSurfaceIngredients.TryGetValue(body, out var table))
                 bounds.Encapsulate(root.transform.position + table.TrueCenter() + Vector3.up * 2);
-            if (Rim3DSettings.Current.EffectsEnabled(Rim3DSettings.Current.GroundShadows))
+            if (RimVisionSettings.Current.EffectsEnabled(RimVisionSettings.Current.GroundShadows))
                 bounds.Encapsulate(_worldGeometry.ProjectedShadowBounds(bounds));
             return GeometryUtility.TestPlanesAABB(_pawnPresentationPlanes, bounds);
         }
@@ -386,11 +387,24 @@ namespace Recovery.Rim3D
             card.localPosition = position;
             card.localRotation = rotation;
             card.localScale = animation.Scale;
+            if (!view.Prone && view.Shadow != null)
+            {
+                var scale = animation.Scale;
+                var inverseScale = new Vector3(1 / scale.x, 1 / scale.y, 1 / scale.z);
+                var inverseRotation = Quaternion.Inverse(rotation);
+                var pivot = view.Shadow.parent;
+                pivot.localPosition = Vector3.Scale(inverseRotation * (Vector3.down * position.y), inverseScale);
+                pivot.localScale = inverseScale;
+                var lightDirection = sunlight.transform.localRotation * Vector3.forward;
+                lightDirection.y = 0;
+                view.Shadow.localRotation = inverseRotation * Quaternion.LookRotation(Vector3.down, lightDirection);
+                view.Shadow.localScale = new Vector3(scale.x, Mathf.Abs(scale.y) * .55f, 1);
+            }
         }
 
         float PawnCrouchOffset(Pawn pawn)
         {
-            if (!Rim3DMultiplayer.Active || !pawnViews.TryGetValue(pawn, out var view)) return 0;
+            if (!RimVisionMultiplayer.Active || !pawnViews.TryGetValue(pawn, out var view)) return 0;
             var control = pawn == ControlledPawn ? controller : PawnControl.ForPawn(pawn);
             bool crouching = !view.Prone && view.Bed == null && control?.IsCrouching == true;
             if (view.CrouchFrame != Time.frameCount)
@@ -619,7 +633,7 @@ namespace Recovery.Rim3D
         void UpdatePawnAppearances()
         {
             UpdateAnimalPlantModelSettings();
-            int limit = Rim3DSettings.Current.MaxPawnTextureResolution;
+            int limit = RimVisionSettings.Current.MaxPawnTextureResolution;
             if (pawnTextureResolutionLimit != limit)
             {
                 pawnTextureResolutionLimit = limit;
@@ -660,6 +674,7 @@ namespace Recovery.Rim3D
                 pawnCards.Remove(pawn);
             }
             view.Mesh = null;
+            view.Shadow = null;
             view.Direction = -1;
             view.AnimalModel = null;
             view.AnimalHitGeometry = null;
@@ -680,7 +695,7 @@ namespace Recovery.Rim3D
                 {
                     pawn.Drawer.renderer.EnsureGraphicsInitialized();
                     var graphic = pawn.Drawer.renderer.BodyGraphic;
-                    var model = Rim3DSettings.Current.AnimalPlantModels && graphic != null ? ThingModel(pawn, graphic) : null;
+                    var model = RimVisionSettings.Current.AnimalPlantModels && graphic != null ? ThingModel(pawn, graphic) : null;
                     if (detail == 3) model = null;
                     var color = model != null ? OptionalModelTint(pawn, graphic, Rot4.North) : pawn.DrawColor;
                     var scale = model != null ? OptionalModelScale(pawn, graphic) : 1;
@@ -801,8 +816,6 @@ namespace Recovery.Rim3D
                 }
                 var material = view.Material;
                 material.mainTexture = direction.Texture;
-                if (groundShadowMaterials.TryGetValue(material, out var shadow))
-                    shadow.mainTexture = direction.Texture;
                 if (refresh)
                 {
                     direction.Padding = direction.Analysis.Padding;
@@ -849,6 +862,19 @@ namespace Recovery.Rim3D
                     pawnCards.Add(pawn, card);
                     card.gameObject.SetActive(false);
                     view.Mesh = card.GetComponent<MeshFilter>().sharedMesh;
+                    if (groundShadowMaterials.TryGetValue(material, out var shadowMaterial))
+                    {
+                        for (int i = 0; i < card.childCount; i++)
+                        {
+                            var child = card.GetChild(i);
+                            if (child.GetComponent<MeshRenderer>()?.sharedMaterial != shadowMaterial) continue;
+                            var pivot = new GameObject("Pawn shadow pivot") { layer = Layer, hideFlags = HideFlags.DontSave }.transform;
+                            pivot.SetParent(card, false);
+                            child.SetParent(pivot, false);
+                            view.Shadow = child;
+                            break;
+                        }
+                    }
                 }
                 else
                 {
@@ -858,8 +884,18 @@ namespace Recovery.Rim3D
                     mesh.SetUVs(0, geometry.Uvs); mesh.SetUVs(1, geometry.CardCenters);
                     mesh.SetTriangles(geometry.Indices, 0); mesh.RecalculateBounds();
                 }
+                if (groundShadowMaterials.TryGetValue(material, out var shadow))
+                    shadow.mainTexture = direction.Texture;
                 view.Direction = facing.AsInt;
                 view.Prone = prone;
+                if (prone && view.Shadow != null)
+                {
+                    var pivot = view.Shadow.parent;
+                    pivot.localPosition = Vector3.zero;
+                    pivot.localScale = Vector3.one;
+                    view.Shadow.localRotation = Quaternion.identity;
+                    view.Shadow.localScale = Vector3.one;
+                }
                 view.HeadOnly = headOnly;
                 view.Bed = bed;
                 view.BedHeight = bed != null ? PawnBedSurfaceHeight(pawn, bed, headOnly,

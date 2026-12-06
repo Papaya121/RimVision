@@ -1,9 +1,9 @@
 #Requires -Version 7.2
 [CmdletBinding()]
 param(
-    [string]$GameRoot = 'D:/SteamLibrary/steamapps/common/RimWorld',
-    [ValidateSet('All', 'Core', 'Multiplayer', 'Compatibility', 'ThirdPerson')]
-    [string]$Mod = 'All',
+    [string]$GameRoot,
+    [ValidateSet('Standard', 'All', 'Core', 'Multiplayer', 'Compatibility', 'ThirdPerson')]
+    [string]$Mod = 'Standard',
     [string]$HarmonyPath,
     [string]$MultiplayerRoot,
     [string]$DotNet = 'dotnet',
@@ -13,21 +13,34 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = $PSScriptRoot
+if (!$PSBoundParameters.ContainsKey('DotNet')) {
+    $localDotNet = Join-Path $repoRoot '.dotnet/dotnet.exe'
+    if (Test-Path -LiteralPath $localDotNet -PathType Leaf) { $DotNet = $localDotNet }
+}
+if (!$GameRoot) {
+    $gamePathFile = Join-Path $repoRoot 'RimWorldPath.txt'
+    if (!(Test-Path -LiteralPath $gamePathFile -PathType Leaf)) { throw 'Create RimWorldPath.txt beside Build.ps1 and enter the absolute path to the RimWorld folder.' }
+    $GameRoot = [IO.File]::ReadAllText($gamePathFile).Trim()
+    if ($GameRoot.Contains("`r") -or $GameRoot.Contains("`n") -or ![IO.Path]::IsPathFullyQualified($GameRoot)) {
+        throw 'RimWorldPath.txt must contain one absolute path to the RimWorld folder, without quotes.'
+    }
+}
+$gameAssembly = Join-Path $GameRoot 'Assembly-CSharp.dll'
+if (!(Test-Path -LiteralPath $gameAssembly -PathType Leaf)) {
+    throw "RimWorld assembly missing: $gameAssembly. Check RimWorldPath.txt or the -GameRoot argument."
+}
 $modVersion = [IO.File]::ReadAllText((Join-Path $repoRoot 'Version.txt')).Trim()
 if (!$modVersion -or $modVersion.Contains("`r") -or $modVersion.Contains("`n")) { throw 'Version.txt must contain a single non-empty version line.' }
 if ($Launch) {
     if (!$Install) { throw '-Launch requires -Install.' }
-    $gameExecutable = [IO.Path]::GetFullPath((Join-Path $GameRoot 'RimWorldWin64.exe'))
+    $gameExecutable = [IO.Path]::GetFullPath((Join-Path $GameRoot 'RimWorld.exe'))
     if (!(Test-Path -LiteralPath $gameExecutable -PathType Leaf)) { throw "RimWorld executable missing: $gameExecutable" }
 }
-$gameManaged = Join-Path $GameRoot 'RimWorldWin64_Data/Managed'
 $workshopRoot = [IO.Path]::GetFullPath((Join-Path $GameRoot '../../workshop/content/294100'))
 if (!$HarmonyPath) {
     $harmonyCandidates = @(
-        (Join-Path $GameRoot 'Mods/HarmonyMod/Current/Assemblies/0Harmony.dll'),
-        (Join-Path $GameRoot 'Mods/HarmonyMod/1.6/Assemblies/0Harmony.dll'),
-        (Join-Path $workshopRoot '2009463077/1.6/Assemblies/0Harmony.dll'),
-        (Join-Path $workshopRoot '2009463077/Current/Assemblies/0Harmony.dll')
+        (Join-Path $GameRoot 'Mods/HarmonyMod/1.7/Assemblies/0Harmony.dll'),
+        (Join-Path $workshopRoot '2009463077/1.7/Assemblies/0Harmony.dll')
     )
     $HarmonyPath = $harmonyCandidates[0]
     foreach ($candidate in $harmonyCandidates) {
@@ -36,31 +49,28 @@ if (!$HarmonyPath) {
 }
 if (!$MultiplayerRoot) {
     $multiplayerCandidates = @(
-        (Join-Path $GameRoot 'Mods/Multiplayer'),
-        (Join-Path $GameRoot 'Mods/Multiplayer/1.6'),
-        (Join-Path $workshopRoot '2606448745/1.6'),
-        (Join-Path $workshopRoot '2606448745')
+        (Join-Path $GameRoot 'Mods/Multiplayer/1.7'),
+        (Join-Path $workshopRoot '2606448745/1.7'),
+        (Join-Path $GameRoot 'Mods/Multiplayer')
     )
     $MultiplayerRoot = $multiplayerCandidates[0]
     foreach ($candidate in $multiplayerCandidates) {
         if (Test-Path -LiteralPath (Join-Path $candidate 'Assemblies/0MultiplayerAPI.dll') -PathType Leaf) { $MultiplayerRoot = $candidate; break }
     }
 }
-foreach ($required in @((Join-Path $gameManaged 'Assembly-CSharp.dll'), $HarmonyPath)) {
-    if (!(Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required dependency missing: $required" }
-}
+if (!(Test-Path -LiteralPath $HarmonyPath -PathType Leaf)) { throw "Required dependency missing: $HarmonyPath" }
 if ($Install) {
     if (!(Test-Path -LiteralPath (Join-Path $GameRoot 'Mods') -PathType Container)) { throw "RimWorld Mods directory missing: $GameRoot" }
     if (Get-Process -Name RimWorldWin64, RimWorld -ErrorAction SilentlyContinue) { throw 'Close RimWorld before building and installing the mods.' }
 }
 
 $packages = @(
-    @{ Id='Core'; Name='RimVision'; Project='Source/RimVision/Rim3D.csproj'; Dll='Recovery.Rim3D.dll' },
-    @{ Id='Multiplayer'; Name='RimVision-Multiplayer-Compat'; Project='Source/Multiplayer/Rim3D.Multiplayer.csproj'; Dll='Recovery.Rim3D.Multiplayer.dll' },
-    @{ Id='Compatibility'; Name='RimVision-Mod-Compatibility'; Project='Source/Compatibility/Rim3D.Compatibility.csproj'; Dll='Recovery.Rim3D.Compatibility.dll' },
+    @{ Id='Core'; Name='RimVision'; Project='Source/RimVision/RimVision.csproj'; Dll='RimVision.dll' },
+    @{ Id='Multiplayer'; Name='RimVision-Multiplayer-Compat'; Project='Source/Multiplayer/RimVision.Multiplayer.csproj'; Dll='RimVision.Multiplayer.dll' },
+    @{ Id='Compatibility'; Name='RimVision-Mod-Compatibility'; Project='Source/Compatibility/RimVision.Compatibility.csproj'; Dll='RimVision.Compatibility.dll' },
     @{ Id='ThirdPerson'; Name='RimVision-ThirdPerson'; Project='Source/ThirdPerson/RimVision.ThirdPerson.csproj'; Dll='RimVision.ThirdPerson.dll' }
 )
-$selected = @($packages | Where-Object { $Mod -eq 'All' -or $_.Id -eq $Mod })
+$selected = @($packages | Where-Object { $Mod -eq 'All' -or ($Mod -eq 'Standard' -and $_.Id -ne 'Multiplayer') -or $_.Id -eq $Mod })
 if ($selected.Id -contains 'Multiplayer') {
     $mpApi = Join-Path $MultiplayerRoot 'Assemblies/0MultiplayerAPI.dll'
     if (!(Test-Path -LiteralPath $mpApi -PathType Leaf)) { throw "Required dependency missing: $mpApi. Use -Mod Core to build only RimVision." }
@@ -74,12 +84,13 @@ if ($selected.Id -contains 'Core') {
     }
 }
 
-function Copy-Content([string]$From, [string]$To) {
+function Copy-Content([string]$From, [string]$To, [switch]$ExcludePackageAssemblies) {
     if (!(Test-Path -LiteralPath $From -PathType Container)) { throw "Content directory missing: $From" }
     New-Item -ItemType Directory -Path $To -Force | Out-Null
     foreach ($entry in Get-ChildItem -LiteralPath $From -Force -Recurse -File) {
         $relative = [IO.Path]::GetRelativePath($From, $entry.FullName)
         if ($relative -match '(^|[/\\])(bin|obj|\.git|__pycache__)([/\\]|$)' -or $entry.Extension -in @('.meta', '.pyc')) { continue }
+        if ($ExcludePackageAssemblies -and $relative -match '^Assemblies[/\\]' -and $entry.Extension -eq '.dll') { continue }
         $output = Join-Path $To $relative
         New-Item -ItemType Directory -Path (Split-Path $output) -Force | Out-Null
         Copy-Item -LiteralPath $entry.FullName -Destination $output -Force
@@ -161,11 +172,17 @@ function Install-Packages($Packages, [string]$GameDirectory, [string]$BuildDirec
     if (Test-Path -LiteralPath $backupRoot) { Write-Output "Previous installed versions: $backupRoot" }
 }
 
+[string]$sdkVersion = & $DotNet --version
+if ($LASTEXITCODE -ne 0 -or $sdkVersion -notmatch '^[1-9]\d+\.') {
+    throw ".NET SDK 10 or later is required. '$DotNet' reported '$sdkVersion'. Set -DotNet or use the SDK in .dotnet beside Build.ps1."
+}
+Write-Output "Using .NET SDK $sdkVersion ($DotNet)"
+
 $buildRoot = Join-Path $repoRoot 'Builds'
 $stagingRoot = Join-Path $buildRoot ('.staging-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stagingRoot -Force | Out-Null
-$msbuildProperties = @("-p:GameRoot=$GameRoot", "-p:GameManaged=$gameManaged", "-p:HarmonyPath=$HarmonyPath", "-p:MultiplayerRoot=$MultiplayerRoot")
-$coreProject = Join-Path $repoRoot 'Source/RimVision/Rim3D.csproj'
+$msbuildProperties = @("-p:GameRoot=$GameRoot", "-p:HarmonyPath=$HarmonyPath", "-p:MultiplayerRoot=$MultiplayerRoot")
+$coreProject = Join-Path $repoRoot 'Source/RimVision/RimVision.csproj'
 & $DotNet build $coreProject -c Release --nologo @msbuildProperties
 if ($LASTEXITCODE -ne 0) { throw "Core compilation failed. Staging retained: $stagingRoot" }
 
@@ -175,10 +192,10 @@ foreach ($package in $selected) {
         & $DotNet build $project -c Release --nologo -p:BuildProjectReferences=false @msbuildProperties
         if ($LASTEXITCODE -ne 0) { throw "Compilation failed: $($package.Name). Staging retained: $stagingRoot" }
     }
-    $assembly = Join-Path (Split-Path $project) "bin/Release/net472/$($package.Dll)"
+    $assembly = Join-Path (Split-Path $project) "bin/Release/net10.0/$($package.Dll)"
     if (!(Test-Path -LiteralPath $assembly -PathType Leaf)) { throw "Compiled assembly missing: $assembly" }
     $stage = Join-Path $stagingRoot $package.Name
-    Copy-Content (Join-Path $repoRoot "Mods/$($package.Name)") $stage
+    Copy-Content (Join-Path $repoRoot "Mods/$($package.Name)") $stage -ExcludePackageAssemblies
     if ($package.Id -in @('Core', 'Multiplayer')) {
         Set-DescriptionVersion (Join-Path $stage 'About/About.xml') $modVersion
         if ($package.Id -eq 'Core') {

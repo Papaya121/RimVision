@@ -2,7 +2,7 @@
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -207,7 +207,7 @@ namespace Recovery.Rim3D
                     _focus, _yaw, _pitch, _distance, _apiCamera.ViewId);
                 Custom = API.RimVisionCamera.Apply(context, ref frame, _apiCamera);
                 position = frame.Pose.Position;
-                rotation = frame.Pose.Rotation.normalized;
+                rotation = frame.Pose.NormalizedRotation;
                 var excluded = API.RimVisionControl.TryGetContext(view.ControlledPawn, out var nativeContext) ? nativeContext.Carrier : null;
                 if (frame.AvoidObstacles)
                 {
@@ -230,7 +230,7 @@ namespace Recovery.Rim3D
                     }
                 }
                 frame.Pose = new API.RimVisionPose(position, rotation);
-                float viewDistance = Rim3DSettings.Current.ViewDistance;
+                float viewDistance = RimVisionSettings.Current.ViewDistance;
                 if (viewDistance > 0 && !view.MortarAiming && !frame.Orthographic)
                 {
                     float cameraOffset = view.FirstPerson ? 0 : Vector3.Distance(position, _focus);
@@ -259,14 +259,14 @@ namespace Recovery.Rim3D
             {
                 view.camera.orthographic = false;
                 view.camera.farClipPlane = Mathf.Max(view.map.Size.x, view.map.Size.z) *
-                    (Rim3DSettings.Current.NeighborMaps ? 4.5f : 2) + 100;
+                    (RimVisionSettings.Current.NeighborMaps ? 4.5f : 2) + 100;
                 if (view.MortarAiming)
                 {
                     view._mortarTargeting.Pose(view.camera, out position, out rotation);
                     return false;
                 }
                 rotation = Quaternion.Euler(_pitch, _yaw, 0);
-                var settings = Rim3DSettings.Current;
+                var settings = RimVisionSettings.Current;
                 view.camera.fieldOfView = view.FirstPerson ? Mathf.Lerp(view.camera.fieldOfView, view.WeaponAimFieldOfView(settings.FieldOfView) +
                     (settings.EffectsEnabled(settings.CameraBob) && view.controller.Sprinting && !view.controller.Sneaking && view.controller.Stamina > .05f ? 5 * (1 - view._aimBlend) : 0),
                     1 - Mathf.Exp(-Time.unscaledDeltaTime * 16)) : 55;

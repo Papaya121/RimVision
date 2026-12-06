@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     [Flags]
     public enum RimVisionInputModifiers { None = 0, Shift = 1, Control = 2, Alt = 4 }
@@ -31,7 +31,7 @@ namespace Recovery.Rim3D.API
     }
     public static partial class RimVisionInput
     {
-        public static bool SetControlAxis(RimVisionControlAxis axis, float value) => Rim3DPreview.Instance?.ActiveWindow?.View?.SetApiControlAxis(axis, value) == true;
+        public static bool SetControlAxis(RimVisionControlAxis axis, float value) => RimVisionPreview.Instance?.ActiveWindow?.View?.SetApiControlAxis(axis, value) == true;
         internal sealed class Axis
         {
             internal string Label, UnityAxis, SourceKey;
@@ -75,8 +75,8 @@ namespace Recovery.Rim3D.API
         public static bool SetGesture(string id, bool secondary, RimVisionInputGesture gesture)
         {
             if (!Bindings.TryGet(id, out var binding) || !binding.Gestures) return false;
-            Rim3DSettings.Current.SetExtensionGesture(id, secondary, gesture);
-            Rim3DSettings.Current.Write();
+            RimVisionSettings.Current.SetExtensionGesture(id, secondary, gesture);
+            RimVisionSettings.Current.Write();
             return true;
         }
         internal static bool ValidGestureKey(KeyCode key) => Enum.IsDefined(typeof(KeyCode), key) && (ValidKey(key) || key >= KeyCode.Mouse0 && key <= KeyCode.Joystick8Button19);
@@ -96,9 +96,9 @@ namespace Recovery.Rim3D.API
     }
 }
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
-    public sealed partial class Rim3DSettings
+    public sealed partial class RimVisionSettings
     {
         Dictionary<string, API.RimVisionInputModifiers> _extensionPrimaryModifiers = new Dictionary<string, API.RimVisionInputModifiers>();
         Dictionary<string, API.RimVisionInputModifiers> _extensionSecondaryModifiers = new Dictionary<string, API.RimVisionInputModifiers>();
@@ -194,8 +194,8 @@ namespace Recovery.Rim3D
                                 axis.Source == API.RimVisionAxisSource.MouseX ? ReadMouseAxis(view, true) :
                                 axis.Source == API.RimVisionAxisSource.MouseY ? ReadMouseAxis(view, false) : Input.GetAxisRaw(axis.UnityAxis);
                             if (!API.RimVisionControl.Finite(value)) value = 0;
-                            if (Mathf.Abs(value) <= Rim3DSettings.Current.AxisDeadzone(entry.Id, axis.Deadzone)) value = 0;
-                            if (Rim3DSettings.Current.AxisInverted(entry.Id, axis.Invert)) value = -value;
+                            if (Mathf.Abs(value) <= RimVisionSettings.Current.AxisDeadzone(entry.Id, axis.Deadzone)) value = 0;
+                            if (RimVisionSettings.Current.AxisInverted(entry.Id, axis.Invert)) value = -value;
                         }
                         if (value != 0 || previous != 0)
                         {

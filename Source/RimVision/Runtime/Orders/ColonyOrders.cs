@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using RimWorld;
 using Verse;
-using Recovery.Rim3D.API;
+using RimVision.API;
 using UnityEngine;
 using HarmonyLib;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed class ColonyOrder
     {
@@ -77,7 +77,7 @@ namespace Recovery.Rim3D
 
         internal static int Execute(PawnControl control, ColonyOrder order)
         {
-            if (Rim3DMultiplayer.LocalInput || control?.Active != true || control.Pawn?.Spawned != true ||
+            if (RimVisionMultiplayer.LocalInput || control?.Active != true || control.Pawn?.Spawned != true ||
                 control.Pawn.Faction != Faction.OfPlayer || order?.Map == null || Current.Game == null ||
                 !Current.Game.Maps.Contains(order.Map) || !Supported(order.Tool)) return 0;
             if (order.Map != control.Pawn.Map &&
@@ -167,7 +167,7 @@ namespace Recovery.Rim3D
             if (!ExternalInputBlocked && !TextInputFocused &&
                 (ViewBindings.Pressed(ViewAction.Construction) || ViewBindings.Pressed(ViewAction.Character)))
             { _orders.Close(); return false; }
-            if (!Rim3DMultiplayer.Active && !ExternalInputBlocked && !TextInputFocused && ViewBindings.Pressed(ViewAction.Pause))
+            if (!RimVisionMultiplayer.Active && !ExternalInputBlocked && !TextInputFocused && ViewBindings.Pressed(ViewAction.Pause))
                 PausedByPlayer = !PausedByPlayer;
             _orders.Update(!ExternalInputBlocked && !TextInputFocused && mouseCaptured &&
                 !ViewBindings.Held(ViewAction.Cursor) && Application.isFocused && Time.frameCount != mouseCaptureFrame);

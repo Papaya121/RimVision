@@ -9,7 +9,7 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     [HarmonyPatch(typeof(RestUtility), nameof(RestUtility.GetBedSleepingSlotPosFor))]
     static class ManualSleepingSlotPatch
@@ -17,24 +17,25 @@ namespace Recovery.Rim3D
         static bool Prefix(Pawn __0, Building_Bed __1, ref IntVec3 __result)
         {
             var job = __0?.CurJob;
-            if (!(__0?.jobs?.curDriver is JobDriver_Rim3DSleep) || job.targetA.Thing != __1 ||
+            if (!(__0?.jobs?.curDriver is JobDriver_RimVisionSleep) || job.targetA.Thing != __1 ||
                 !job.targetB.IsValid || !__1.OccupiedRect().Contains(job.targetB.Cell)) return true;
             __result = job.targetB.Cell;
             return false;
         }
     }
-    public sealed class Rim3DMod : Mod
+    public sealed class RimVisionMod : Mod
     {
         public override string SettingsCategory() => "RimVision";
-        public override void DoSettingsWindowContents(Rect inRect) => Rim3DSettings.Current.Draw(inRect);
+        public override void DoSettingsWindowContents(Rect inRect) => RimVisionSettings.Current.Draw(inRect);
 
-        public Rim3DMod(ModContentPack content) : base(content)
+        public RimVisionMod(ModContentPack content) : base(content)
         {
 #if UNITY_EDITOR
             // The editor bootstrap already owns initialization when the mod is disabled.
             if (content == null) return;
 #endif
-            Rim3DSettings.Current = GetSettings<Rim3DSettings>();
+            LegacyNames.Install(content.FolderName);
+            RimVisionSettings.Current = GetSettings<RimVisionSettings>();
             ModAssets.RootDir = content.RootDir;
             LongEventHandler.ExecuteWhenFinished(() =>
             {
@@ -46,17 +47,17 @@ namespace Recovery.Rim3D
                     {
                         var harmony = new Harmony("papaya.rimvision");
 #if UNITY_EDITOR
-                        Rim3DEditorRuntime.ApplyGameplayPatches(harmony);
+                        RimVisionEditorRuntime.ApplyGameplayPatches(harmony);
 #else
-                        harmony.PatchAll(typeof(Rim3DMod).Assembly);
+                        harmony.PatchAll(typeof(RimVisionMod).Assembly);
 #endif
                     }
                     ModAssets.InitializeShaders();
-                    Rim3DPreview.Bootstrap();
+                    RimVisionPreview.Bootstrap();
                 }
                 catch (Exception error) { Log.Error("[RimVision Port] Runtime initialization failed on the main thread: " + error); }
             });
-            Log.Message("[RimVision Port] Existing RimVision runtime loaded with Harmony. O: FPV. Original RimVision GPU shaders: Unity 2022.3.35.");
+            Log.Message("[RimVision Port] RimVision registered with Harmony. O: FPV.");
         }
     }
 
@@ -73,12 +74,12 @@ namespace Recovery.Rim3D
 
     public static class ModHooks
     {
-        public static event Action<Map, IntVec3, ulong> Rim3DMeshChanged;
-        public static event Action<Map, Thing> Rim3DThingChanged;
-        public static event Action<Pawn> Rim3DPawnChanged;
-        internal static void Mesh(Map map, IntVec3 cell, ulong flags) => Rim3DMeshChanged?.Invoke(map, cell, flags);
-        internal static void Thing(Map map, Thing thing) => Rim3DThingChanged?.Invoke(map, thing);
-        internal static void Pawn(Pawn pawn) => Rim3DPawnChanged?.Invoke(pawn);
+        public static event Action<Map, IntVec3, ulong> RimVisionMeshChanged;
+        public static event Action<Map, Thing> RimVisionThingChanged;
+        public static event Action<Pawn> RimVisionPawnChanged;
+        internal static void Mesh(Map map, IntVec3 cell, ulong flags) => RimVisionMeshChanged?.Invoke(map, cell, flags);
+        internal static void Thing(Map map, Thing thing) => RimVisionThingChanged?.Invoke(map, thing);
+        internal static void Pawn(Pawn pawn) => RimVisionPawnChanged?.Invoke(pawn);
     }
 
     [HarmonyPatch]
@@ -111,7 +112,7 @@ namespace Recovery.Rim3D
     {
         static void Postfix(Pawn __instance, int __0, CellRect __1)
         {
-            var window = Rim3DPreview.Instance?.ActiveWindow;
+            var window = RimVisionPreview.Instance?.ActiveWindow;
             if (window?.IsOpen != true || window.View == null || __instance.Map != window.Map ||
                 !__instance.Spawned || __instance.Suspended || Current.ProgramState != ProgramState.Playing ||
                 __1.Contains(__instance.Position)) return;
@@ -143,7 +144,7 @@ namespace Recovery.Rim3D
 
         static void DrawFromMapUpdate(DynamicDrawManager manager, Map map)
         {
-            var window = Rim3DPreview.Instance?.ActiveWindow;
+            var window = RimVisionPreview.Instance?.ActiveWindow;
             var decision = PerformanceCapture.NativeDrawDecision.Skipped;
             if (window?.CoversNativeMap != true) decision = PerformanceCapture.NativeDrawDecision.NotCovered;
             else if (window.Map != map || Find.CurrentMap != map) decision = PerformanceCapture.NativeDrawDecision.OtherMap;
@@ -153,17 +154,39 @@ namespace Recovery.Rim3D
         }
     }
 
+#if !UNITY_EDITOR
+    [HarmonyPatch(typeof(GUI), nameof(GUI.ProcessPendingWindows))]
+    static class RimVisionScreenWindowsPatch
+    {
+        static void Prefix(out (bool Restore, RenderTexture Target) __state)
+        {
+            __state = default;
+            if (Event.current?.rawType != EventType.Repaint ||
+                RimVisionPreview.Instance?.ActiveWindow?.CoversNativeMap != true) return;
+            var target = RenderTexture.active;
+            __state = (true, target);
+            if (target != null) RenderTexture.active = null;
+        }
+
+        static void Finalizer((bool Restore, RenderTexture Target) __state)
+        {
+            if (__state.Restore && RenderTexture.active != __state.Target)
+                RenderTexture.active = __state.Target;
+        }
+    }
+#endif
+
     [HarmonyPatch(typeof(UIRoot_Play), "UIRootOnGUI")]
     static class InputPatch
     {
         static void Prefix()
         {
-            var preview = Rim3DPreview.Instance;
+            var preview = RimVisionPreview.Instance;
             var e = Event.current;
             if (preview == null || e == null || Current.ProgramState != ProgramState.Playing || Find.CurrentMap == null || LongEventHandler.ShouldWaitForEvent) return;
             if (!ModsConfig.IsActive("papaya.rimvision")) return;
             foreach (var openWindow in Find.WindowStack.Windows)
-                if (openWindow is Rim3DSettings.BindingWindow) return;
+                if (openWindow is RimVisionSettings.BindingWindow) return;
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F10 && e.control && e.shift)
             {
                 PerformanceCapture.Toggle();
@@ -174,7 +197,7 @@ namespace Recovery.Rim3D
             var view = window?.IsOpen == true ? window.View : null;
             if (view != null && e.type == EventType.KeyDown && e.keyCode == KeyCode.F11)
             {
-                Rim3DSettings.Current.ToggleInterfaceVisibility();
+                RimVisionSettings.Current.ToggleInterfaceVisibility();
                 e.Use();
                 return;
             }
@@ -204,7 +227,7 @@ namespace Recovery.Rim3D
             if (Current.ProgramState != ProgramState.Playing ||
                 !ModsConfig.IsActive("papaya.rimvision")) return;
             // Defer the flight until the letter's GUI action has finished.
-            Rim3DPreview.Instance?.QueueCameraJump(Find.CurrentMap, __0);
+            RimVisionPreview.Instance?.QueueCameraJump(Find.CurrentMap, __0);
         }
     }
 
@@ -268,12 +291,12 @@ namespace Recovery.Rim3D
                 var reservation = reservations[i];
                 if (reservation.Target == target && reservation.Layer == layer &&
                     reservation.Claimant != pawn &&
-                    (Protected(reservation.Claimant) || Rim3DMultiplayer.Active && reservation.Job?.playerForced == true)) return false;
+                    (Protected(reservation.Claimant) || RimVisionMultiplayer.Active && reservation.Job?.playerForced == true)) return false;
             }
             return true;
         }
 
-        static bool Protected(Pawn pawn) => Rim3DMultiplayer.Active &&
+        static bool Protected(Pawn pawn) => RimVisionMultiplayer.Active &&
             (PawnControl.ForPawn(pawn) != null || pawn?.CurJob?.playerForced == true);
 
         internal static bool CanReservePlant(Pawn pawn, Thing target) => pawn.CanReserve(target) ||
@@ -393,7 +416,7 @@ namespace Recovery.Rim3D
         static bool Prefix(TargetingParameters ___targetParams, ITargetingSource ___targetingSource,
             ref LocalTargetInfo __result)
         {
-            var view = Rim3DPreview.Instance?.ActiveWindow?.View;
+            var view = RimVisionPreview.Instance?.ActiveWindow?.View;
             if (view?.SelectingFPVTarget != true) return true;
             __result = view.TargetUnderCrosshair(___targetingSource?.targetParams ?? ___targetParams, ___targetingSource);
             return false;
@@ -405,7 +428,7 @@ namespace Recovery.Rim3D
     {
         static void Prefix(ref bool ___requiresCastedSelected, ref bool ___allowNonSelectedTargetingSource)
         {
-            if (Rim3DPreview.Instance?.ActiveWindow?.View?.SelectingFPVTarget != true) return;
+            if (RimVisionPreview.Instance?.ActiveWindow?.View?.SelectingFPVTarget != true) return;
             // The controlled pawn need not also be selected in the hidden 2D UI.
             ___requiresCastedSelected = false;
             ___allowNonSelectedTargetingSource = true;
@@ -414,6 +437,13 @@ namespace Recovery.Rim3D
 
     internal static class ModAssets
     {
+        internal const int CullOff = 0;
+        internal const int CullBack = 2;
+        internal const int BlendOne = 1;
+        internal const int BlendSrcAlpha = 5;
+        internal const int BlendOneMinusSrcAlpha = 10;
+        internal const string WaterShaderName = "Recovery/Rim3D/Water";
+        internal const string SimpleWaterShaderName = "RimVision_SimpleWater";
         internal static string RootDir;
         internal static float GetFloat(Material material, string property) => material.HasProperty(property) ? material.GetFloat(property) : 0;
         #if !UNITY_EDITOR
@@ -434,8 +464,8 @@ namespace Recovery.Rim3D
             switch (Application.platform)
             {
                 case RuntimePlatform.WindowsPlayer: bundleName = "rim3d-shaders"; break;
-                case RuntimePlatform.LinuxPlayer: bundleName = "rim3d-shaders-linux"; break;
-                case RuntimePlatform.OSXPlayer: bundleName = "rim3d-shaders-macos"; break;
+                case RuntimePlatform.LinuxPlayer:
+                case RuntimePlatform.OSXPlayer: bundleName = "rim3d-shaders-linux"; break;
                 default: throw new PlatformNotSupportedException("RimVision: unsupported platform " + Application.platform);
             }
             string path = Path.Combine(RootDir, "ShaderBundles", bundleName);
@@ -443,13 +473,27 @@ namespace Recovery.Rim3D
             shaderBundle = AssetBundle.LoadFromFile(path);
             if (shaderBundle == null) throw new InvalidOperationException("RimVision: could not load shader bundle " + path + " on " + Application.platform + " (" + SystemInfo.graphicsDeviceType + ")");
             foreach (var shader in shaderBundle.LoadAllAssets<Shader>()) shaders[shader.name] = shader;
+            var surface = LoadShader("Rim3D/PreviewSurface");
+            if (surface != null && surface.passCount == 2)
+            {
+                var setExtraPasses = AccessTools.PropertySetter(typeof(Shader), "ExtraPasses");
+                setExtraPasses?.Invoke(surface, new object[] { Array.Empty<Waylith.Rendering.Shader>() });
+            }
+            foreach (string name in new[] { "CombatTrail", "Lightning", "FirstPersonWeapon", "FirstPersonComposite" })
+                shaders["Recovery/Rim3D/" + name] = DefDatabase<ShaderDef>.GetNamed("RimVision_" + name).Shader;
+            shaders["Recovery/Rim3D/DistanceMountain"] = DefDatabase<ShaderDef>.GetNamedSilentFail("RimVision_DistanceMountain")?.Shader;
+            shaders["Recovery/Rim3D/ViewComposite"] = DefDatabase<ShaderDef>.GetNamedSilentFail("RimVision_ViewComposite")?.Shader;
+            shaders["Recovery/Rim3D/SimpleWater"] = DefDatabase<ShaderDef>.GetNamed(SimpleWaterShaderName).Shader;
+            shaders["Recovery/Rim3D/AODepth"] = DefDatabase<ShaderDef>.GetNamedSilentFail("RimVision_AODepth")?.Shader;
+            shaders["Recovery/Rim3D/AOSample"] = DefDatabase<ShaderDef>.GetNamedSilentFail("RimVision_AOSample")?.Shader;
+            shaders["Recovery/Rim3D/AOComposite"] = DefDatabase<ShaderDef>.GetNamedSilentFail("RimVision_AOComposite")?.Shader;
 #endif
             foreach (string required in new[] { "PreviewSurface", "GroundShadow", "PreviewSky", "WeatherParticles", "Lightning", "Fire", "FirstPersonWeapon", "CombatTrail", "CombatBillboard", "Water", "AmbientOcclusion" })
             {
                 var shader = LoadShader("Rim3D/" + required);
                 if (shader == null || !shader.isSupported) throw new InvalidOperationException("RimVision shader missing or unsupported: " + required);
             }
-            Log.Message("[RimVision Port] Loaded " + shaders.Count + " original GPU shaders.");
+            Log.Message("[RimVision Port] Loaded " + shaders.Count + " GPU shaders.");
         }
         internal static Shader LoadShader(string path)
         {

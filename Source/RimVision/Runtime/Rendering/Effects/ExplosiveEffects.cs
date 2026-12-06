@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -24,7 +24,7 @@ namespace Recovery.Rim3D
                     _projectileObservedTime = Time.unscaledTime;
                     _projectileTickFraction = 0;
                 }
-                float rate = Rim3DMultiplayer.Active ? Rim3DMultiplayer.MinigameTickRate?.Invoke(_view.map) ?? 0 :
+                float rate = RimVisionMultiplayer.Active ? RimVisionMultiplayer.MinigameTickRate?.Invoke(_view.map) ?? 0 :
                     Find.TickManager.Paused ? 0 : Find.TickManager.TickRateMultiplier;
                 float elapsed = Mathf.Max(0, Time.unscaledTime - _projectileObservedTime);
                 _projectileObservedTime = Time.unscaledTime;
@@ -49,7 +49,6 @@ namespace Recovery.Rim3D
             readonly Dictionary<Explosion, ExplosionVisual> _explosionVisuals = new Dictionary<Explosion, ExplosionVisual>();
             readonly List<Explosion> _expiredExplosions = new List<Explosion>();
             readonly Dictionary<ThingDef, Material> _projectileBodyMaterials = new Dictionary<ThingDef, Material>();
-            readonly MaterialPropertyBlock _effectProperties = new MaterialPropertyBlock();
             Mesh _effectQuad;
             Material _smokeEffectMaterial, _flashEffectMaterial;
             Material _blastCloudMaterial, _blastTrailMaterial;
@@ -86,7 +85,7 @@ namespace Recovery.Rim3D
                 return material;
             }
 
-            GameObject EffectCard(string name, Material material)
+            GameObject EffectCard(string name, Material material, bool instance = true)
             {
                 if (material == null) return null;
                 if (_effectQuad == null)
@@ -104,6 +103,7 @@ namespace Recovery.Rim3D
                 obj.AddComponent<MeshFilter>().sharedMesh = _effectQuad;
                 var renderer = obj.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial = material;
+                if (instance) EffectMaterialInstance.Attach(renderer);
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
                 return obj;
@@ -112,9 +112,7 @@ namespace Recovery.Rim3D
             void TintEffect(GameObject obj, Color color)
             {
                 if (obj == null) return;
-                _effectProperties.Clear();
-                _effectProperties.SetColor("_Color", color);
-                obj.GetComponent<MeshRenderer>().SetPropertyBlock(_effectProperties);
+                obj.GetComponent<MeshRenderer>().sharedMaterial.SetColor("_Color", color);
             }
 
             Material SmokeEffectMaterial()
@@ -145,12 +143,12 @@ namespace Recovery.Rim3D
                         material = EffectMaterial(source.mainTexture, projectile.DrawColor);
                         _projectileBodyMaterials.Add(projectile.def, material);
                     }
-                    shot.Body = EffectCard("RimVision projectile: " + projectile.def.defName, material);
+                    shot.Body = EffectCard("RimVision projectile: " + projectile.def.defName, material, false);
                     if (shot.Body == null) return;
                 }
                 var head = projectile.ExactPosition;
-                int tick = overhead && Rim3DMultiplayer.Active && Rim3DMultiplayer.MapTicks != null
-                    ? Rim3DMultiplayer.MapTicks(_view.map) : Find.TickManager.TicksGame;
+                int tick = overhead && RimVisionMultiplayer.Active && RimVisionMultiplayer.MapTicks != null
+                    ? RimVisionMultiplayer.MapTicks(_view.map) : Find.TickManager.TicksGame;
                 if (shot.BodySampleTick < 0 || (head - shot.LastHead).sqrMagnitude >= .000001f)
                 {
                     shot.BodyLanded = false;
@@ -245,7 +243,7 @@ namespace Recovery.Rim3D
                                 if (_flashEffectMaterial != null)
                                 {
                                     _flashEffectMaterial.SetFloat("_BlastMode", 2);
-                                    _flashEffectMaterial.SetFloat("_DstBlend", (float)BlendMode.One);
+                                    _flashEffectMaterial.SetFloat("_DstBlend", ModAssets.BlendOne);
                                 }
                             }
                             visual.Flash = EffectCard("RimVision explosion flash", _flashEffectMaterial);
@@ -317,12 +315,11 @@ namespace Recovery.Rim3D
                         cloud.transform.localPosition = visual.Center + new Vector3(Mathf.Cos(angle) * expansion,
                             height, Mathf.Sin(angle) * expansion);
                         cloud.transform.localScale = new Vector3(size, size * (1 + (i % 3) * .12f), 1);
-                        _effectProperties.Clear();
-                        _effectProperties.SetColor("_Color", new Color(1, 1, 1,
+                        var material = cloud.GetComponent<MeshRenderer>().sharedMaterial;
+                        material.SetColor("_Color", new Color(1, 1, 1,
                             Mathf.Clamp01(puffAge / .035f) * Mathf.Clamp01((2.4f - puffAge) / .9f)));
-                        _effectProperties.SetFloat(_blastAgeId, puffAge);
-                        _effectProperties.SetFloat(_blastSeedId, (explosion.thingIDNumber & 1023) * .13f + i * 3.7f);
-                        cloud.GetComponent<MeshRenderer>().SetPropertyBlock(_effectProperties);
+                        material.SetFloat(_blastAgeId, puffAge);
+                        material.SetFloat(_blastSeedId, (explosion.thingIDNumber & 1023) * .13f + i * 3.7f);
                         cloud.SetActive(visible && age < 2.5f);
                     }
                     for (int i = 0; i < visual.Sparks.Count; i++)

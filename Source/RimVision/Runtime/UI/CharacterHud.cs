@@ -6,7 +6,7 @@ using Verse;
 using Verse.AI;
 using Verse.AI.Group;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -64,12 +64,12 @@ namespace Recovery.Rim3D
             public override void WindowUpdate()
             {
                 base.WindowUpdate();
-                if (!Rim3DSettings.Current.CompassEnabled || _owner.camera == null || Find.CurrentMap != _owner.map) Close(false);
+                if (!RimVisionSettings.Current.CompassEnabled || _owner.camera == null || Find.CurrentMap != _owner.map) Close(false);
             }
 
             public override void DoWindowContents(Rect rect)
             {
-                if (!Rim3DSettings.Current.CompassEnabled) { Close(false); return; }
+                if (!RimVisionSettings.Current.CompassEnabled) { Close(false); return; }
                 Widgets.Label(new Rect(0, 0, rect.width - 30f, 28f), "Rim3D_CompassEdit".Translate());
                 _name = Widgets.TextField(new Rect(0, 36f, rect.width, 30f), _name, 40);
                 Widgets.Label(new Rect(0, 76f, rect.width, 24f), "Rim3D_CompassChooseIcon".Translate());
@@ -99,7 +99,7 @@ namespace Recovery.Rim3D
             }
         }
 
-        bool CompassInputAvailable => Rim3DSettings.Current.CompassEnabled && !TextInputFocused && !ExternalInputBlocked && Application.isFocused &&
+        bool CompassInputAvailable => RimVisionSettings.Current.CompassEnabled && !TextInputFocused && !ExternalInputBlocked && Application.isFocused &&
             !eventCamera && !cameraFlight && !FallPresentationActive && !constructionMenu && !actionMenu &&
             !statusMenu && buildTool == null && zoneTool == null && (!FirstPerson || CanCaptureMouse);
 
@@ -293,7 +293,7 @@ namespace Recovery.Rim3D
 
             internal void DrawCompassHud(Rect viewport)
             {
-                if (!Rim3DSettings.Current.CompassEnabled) return;
+                if (!RimVisionSettings.Current.CompassEnabled) return;
                 if (_compassStyle == null)
                     _compassStyle = new GUIStyle(_view.hudStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 12 };
                 DrawWorldCompassMarkers(viewport);
@@ -483,7 +483,7 @@ namespace Recovery.Rim3D
 
             internal void DrawResourceHud(Rect viewport)
             {
-                if (!Rim3DSettings.Current.ResourceHud) return;
+                if (!RimVisionSettings.Current.ResourceHud) return;
                 if (!_view.FirstPerson || Find.CurrentMap != _view.map || Event.current.type == EventType.Layout) return;
                 bool interactive = ViewBindings.Held(ViewAction.Cursor);
                 if (!interactive && (Event.current.isMouse || Event.current.type == EventType.ScrollWheel)) return;
@@ -599,8 +599,8 @@ namespace Recovery.Rim3D
                 float width = Mathf.Min(600f, Mathf.Max(120f, viewport.width - 368f));
                 var row = new Rect(viewport.center.x - width * .5f,
                     viewport.y + 100f, width, 24f);
-                bool paused = Rim3DMultiplayer.Active
-                    ? (Rim3DMultiplayer.MinigameTickRate?.Invoke(_view.map) ?? 0) <= 0
+                bool paused = RimVisionMultiplayer.Active
+                    ? (RimVisionMultiplayer.MinigameTickRate?.Invoke(_view.map) ?? 0) <= 0
                     : Find.TickManager.Paused;
                 if (paused)
                 {
@@ -671,7 +671,7 @@ namespace Recovery.Rim3D
                 float scale = Mathf.Min(1f, viewport.height / 600f);
                 float width = Mathf.Min(220f, viewport.width - 32f);
                 float panelY = viewport.y + 24f + 200f * scale;
-                if (Rim3DSettings.Current.CharacterHud)
+                if (RimVisionSettings.Current.CharacterHud)
                     panelY = CharacterWeaponRect(viewport, out _).yMax + 8f;
                 float rowHeight = Mathf.Min(50f, Mathf.Max(1f, (viewport.yMax - panelY - 28f) / rows));
                 var panel = new Rect(viewport.x + 16f, panelY,
@@ -866,13 +866,13 @@ namespace Recovery.Rim3D
                         portrait.y + (i % 3) * (height + gap), width, height);
                     bool selected = pawns[i] == _view.ControlledPawn;
                     var current = Event.current;
-                    if (Rim3DSettings.Current.PortraitPawnSwitch && current.type == EventType.MouseDown && current.button == 0 &&
+                    if (RimVisionSettings.Current.PortraitPawnSwitch && current.type == EventType.MouseDown && current.button == 0 &&
                         (current.alt || ViewBindings.Held(ViewAction.Cursor)) && rect.Contains(current.mousePosition))
                     {
                         current.Use();
-                        if (!selected && !_view.FallPresentationActive && !Rim3DMultiplayer.PawnLocked &&
+                        if (!selected && !_view.FallPresentationActive && !RimVisionMultiplayer.PawnLocked &&
                             PawnControl.CanAcquire(pawns[i]) &&
-                            (!Rim3DMultiplayer.Active || Rim3DMultiplayer.AvailableForLocal?.Invoke(pawns[i]) != false))
+                            (!RimVisionMultiplayer.Active || RimVisionMultiplayer.AvailableForLocal?.Invoke(pawns[i]) != false))
                             _view.EnterFirstPerson(pawns[i]);
                         return;
                     }

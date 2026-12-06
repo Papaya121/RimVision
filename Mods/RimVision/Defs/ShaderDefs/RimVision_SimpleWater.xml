@@ -1,0 +1,19 @@
+<Defs>
+  <ShaderDef>
+    <defName>RimVision_SimpleWater</defName>
+    <shaderProgram>
+      <vertexShaderFileName>RimVisionSimpleWater.vert.glsl</vertexShaderFileName>
+      <fragmentShaderFileName>RimVisionSimpleWater.frag.glsl</fragmentShaderFileName>
+      <blendMode>Alpha</blendMode>
+      <depthTest>true</depthTest>
+      <depthWrite>true</depthWrite>
+      <cullMode>Back</cullMode>
+      <renderQueue>2999</renderQueue>
+      <stencilEnabled>true</stencilEnabled>
+      <stencilCompare>Always</stencilCompare>
+      <stencilPassOp>Replace</stencilPassOp>
+      <stencilRef>64</stencilRef>
+      <stencilWriteMask>64</stencilWriteMask>
+    </shaderProgram>
+  </ShaderDef>
+</Defs>

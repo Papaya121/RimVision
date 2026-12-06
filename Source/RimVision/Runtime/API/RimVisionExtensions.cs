@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public abstract class RimVisionExtension : IDisposable
     {
@@ -404,8 +404,8 @@ namespace Recovery.Rim3D.API
             if (state.Carrier != previous.Carrier) instance.Extension.Lifecycle(instance.View, new RimVisionLifecycleEvent(RimVisionLifecycleKind.CarrierChanged, pawn: previous.Pawn));
             if (state.Paused != previous.Paused) instance.Extension.Lifecycle(instance.View, new RimVisionLifecycleEvent(state.Paused ? RimVisionLifecycleKind.Paused : RimVisionLifecycleKind.Resumed));
             if (state.Pawn != previous.Pawn) return;
-            int tick = state.Map != null && Rim3DMultiplayer.Active && Rim3DMultiplayer.MapTicks != null
-                ? Rim3DMultiplayer.MapTicks(state.Map) : Find.TickManager.TicksGame;
+            int tick = state.Map != null && RimVisionMultiplayer.Active && RimVisionMultiplayer.MapTicks != null
+                ? RimVisionMultiplayer.MapTicks(state.Map) : Find.TickManager.TicksGame;
             if (state.Weapon != previous.Weapon)
                 instance.Extension.AnimationEvent(instance.View, new RimVisionAnimationEvent(state.Pawn, state.Weapon, RimVisionAnimationEventKind.Equip, RimVisionAnimationPhase.Complete, 1, 0));
             if (state.Weapon != previous.Weapon)

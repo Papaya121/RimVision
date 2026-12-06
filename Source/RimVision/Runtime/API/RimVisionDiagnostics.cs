@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public readonly struct RimVisionRegistrationInfo
     {
@@ -61,9 +61,9 @@ namespace Recovery.Rim3D.API
             foreach (var read in Registries.Values) result.AddRange(read());
             return result.ToArray();
         }
-        public static RimVisionInputBlockInfo[] GetInputBlocks() => Rim3DPreview.Instance?.ActiveWindow?.View?.GetApiInputBlocks() ?? Array.Empty<RimVisionInputBlockInfo>();
+        public static RimVisionInputBlockInfo[] GetInputBlocks() => RimVisionPreview.Instance?.ActiveWindow?.View?.GetApiInputBlocks() ?? Array.Empty<RimVisionInputBlockInfo>();
         public static RimVisionApiFault[] GetFaults() => Faults.ToArray();
-        public static string CurrentCameraProvider => Rim3DPreview.Instance?.ActiveWindow?.View?.CameraProviderId;
+        public static string CurrentCameraProvider => RimVisionPreview.Instance?.ActiveWindow?.View?.CameraProviderId;
         public static RimVisionInputChannels BlockedInput => RimVisionApi.Current?.BlockedInput ?? RimVisionInputChannels.None;
         public static string Describe()
         {

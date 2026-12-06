@@ -4,12 +4,12 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
-using Recovery.Rim3D;
+using RimVision;
 using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.Compatibility
+namespace RimVision.Compatibility
 {
     internal static class FacialAnimationCompatibility
     {
@@ -126,7 +126,7 @@ namespace Recovery.Rim3D.Compatibility
         {
             if (_refreshFailed || pawn == null || !___pawnViews.Contains(pawn) ||
                 !___pawnCards.TryGetValue(pawn, out var card) || card == null ||
-                !card.gameObject.activeInHierarchy || !card.GetComponent<Renderer>().isVisible) return;
+                !card.gameObject.activeInHierarchy || card.GetComponent<Renderer>()?.enabled != true) return;
             Refresh(_pawnMaterial.GetValue(___pawnViews[pawn]) as Material);
         }
 

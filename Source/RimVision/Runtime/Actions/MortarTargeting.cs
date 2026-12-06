@@ -4,7 +4,7 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -23,9 +23,9 @@ namespace Recovery.Rim3D
             ReleaseMouse();
             if (!ExternalInputBlocked && Application.isFocused)
             {
-                if (_mortarTargeting.CancelRequested() && !SyncAction(Rim3DAction.Work, _mortarTargeting.Turret, kind: "MortarCancelTarget"))
+                if (_mortarTargeting.CancelRequested() && !SyncAction(RimVisionAction.Work, _mortarTargeting.Turret, kind: "MortarCancelTarget"))
                     MortarTargeting.CancelTarget(controller, map, _mortarTargeting.Turret);
-                if (!Rim3DMultiplayer.Active && ViewBindings.Pressed(ViewAction.Pause)) PausedByPlayer = !PausedByPlayer;
+                if (!RimVisionMultiplayer.Active && ViewBindings.Pressed(ViewAction.Pause)) PausedByPlayer = !PausedByPlayer;
                 _viewInput.ReadMovement(false, out float dx, out float dz);
                 _mortarTargeting.Move(new Vector3(dx, 0, dz), Input.mouseScrollDelta.y, Time.unscaledDeltaTime, map);
                 if (ViewBindings.Pressed(ViewAction.Interact)) _mortarTargeting.Center();
@@ -43,7 +43,7 @@ namespace Recovery.Rim3D
             {
                 aimedCell = cell;
                 aimedThing = _mortarTargeting.Turret;
-                if (!SyncAction(Rim3DAction.Work, kind: "MortarTarget"))
+                if (!SyncAction(RimVisionAction.Work, kind: "MortarTarget"))
                     MortarTargeting.OrderTarget(controller, map, _mortarTargeting.Turret, cell);
             }
         }
@@ -403,8 +403,8 @@ namespace Recovery.Rim3D
                     _mesh = new Mesh { name = "Mortar range", hideFlags = HideFlags.DontSave, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
                     _material = new Material(shader) { hideFlags = HideFlags.DontSave, mainTexture = Texture2D.whiteTexture, color = new Color(.2f, .85f, .45f) };
                     _material.SetFloat("_SurfaceOpacity", .25f);
-                    _material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                    _material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    _material.SetFloat("_SrcBlend", ModAssets.BlendSrcAlpha);
+                    _material.SetFloat("_DstBlend", ModAssets.BlendOneMinusSrcAlpha);
                     _material.SetFloat("_ZWrite", 0);
                     _material.SetFloat("_Cull", 0);
                     _material.renderQueue = 3000;

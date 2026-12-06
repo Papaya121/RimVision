@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Multiplayer.API;
-using Recovery.Rim3D;
+using RimVision;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.Multiplayer
+namespace RimVision.Multiplayer
 {
     // Global saved state also reaches late joiners and newly generated maps.
     public sealed class HostMovementSettings : GameComponent
@@ -81,37 +81,37 @@ namespace Recovery.Rim3D.Multiplayer
         public override void GameComponentUpdate()
         {
             if (!MP.IsInMultiplayer || !MP.IsHosting || !MP.InInterface) return;
-            bool shootWhileRunning = Rim3DSettings.Current.ShootWhileRunning;
+            bool shootWhileRunning = RimVisionSettings.Current.ShootWhileRunning;
             if (_shootWhileRunningAllowed != shootWhileRunning && Time.unscaledTime >= _nextShootWhileRunningSend)
             {
                 _nextShootWhileRunningSend = Time.unscaledTime + 1;
                 SyncCommands.SetShootWhileRunning(shootWhileRunning);
             }
-            bool rewardsAllowed = Rim3DSettings.Current.MinigameWorkBonus;
+            bool rewardsAllowed = RimVisionSettings.Current.MinigameWorkBonus;
             if (Time.unscaledTime >= _nextMinigameSettingsSend)
             {
                 _nextMinigameSettingsSend = Time.unscaledTime + 1;
                 if (_minigameRewardsAllowed != rewardsAllowed) SyncCommands.SetMinigameRewards(rewardsAllowed);
                 foreach (var kind in _minigameKinds)
                 {
-                    float multiplier = Rim3DSettings.Current.MinigameRewardMultiplier(kind);
+                    float multiplier = RimVisionSettings.Current.MinigameRewardMultiplier(kind);
                     if (MinigameRewardMultiplier(kind) != multiplier) SyncCommands.SetMinigameMultiplier((int)kind, multiplier);
                 }
             }
-            bool pawnLock = Rim3DSettings.Current.LockClientPawns;
+            bool pawnLock = RimVisionSettings.Current.LockClientPawns;
             if ((_pawnLockEnabled != pawnLock || pawnLock && _hostName != MP.PlayerName) &&
                 Time.unscaledTime >= _nextPawnLockSend)
             {
                 _nextPawnLockSend = Time.unscaledTime + 1;
                 SyncCommands.SetPawnLock(pawnLock, MP.PlayerName);
             }
-            bool compassDisabled = !Rim3DSettings.Current.Compass;
+            bool compassDisabled = !RimVisionSettings.Current.Compass;
             if (CompassDisabled != compassDisabled && Time.unscaledTime >= _nextCompassSend)
             {
                 _nextCompassSend = Time.unscaledTime + 1;
                 SyncCommands.SetCompassDisabled(compassDisabled);
             }
-            bool disabled = Rim3DSettings.Current.DisablePlantSlowdown;
+            bool disabled = RimVisionSettings.Current.DisablePlantSlowdown;
             if (DisablePlantSlowdown == disabled || Time.unscaledTime < nextSend) return;
             // Throttle retries while the synchronized command is in flight.
             nextSend = Time.unscaledTime + 1;

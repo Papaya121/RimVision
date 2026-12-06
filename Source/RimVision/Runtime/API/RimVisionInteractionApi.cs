@@ -2,7 +2,7 @@
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public struct RimVisionInteraction
     {
@@ -36,11 +36,11 @@ namespace Recovery.Rim3D.API
         internal static readonly ApiRegistry<RimVisionInteractionProvider> Providers = new ApiRegistry<RimVisionInteractionProvider>("interactions");
         public static IDisposable RegisterProvider(string id, RimVisionInteractionProvider provider, int priority = 0) =>
             Providers.Add(id, provider ?? throw new ArgumentNullException(nameof(provider)), priority);
-        public static RimVisionInteractionState? Current => Rim3DPreview.Instance?.ActiveWindow?.View?.CurrentApiInteraction;
+        public static RimVisionInteractionState? Current => RimVisionPreview.Instance?.ActiveWindow?.View?.CurrentApiInteraction;
     }
 }
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {

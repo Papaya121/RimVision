@@ -5,7 +5,7 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -74,7 +74,7 @@ namespace Recovery.Rim3D
         bool UpdateFallTransition()
         {
             var pawn = ControlledPawn;
-            if (!falling && pawn != null && (pawn.Dead || Rim3DMultiplayer.PawnLocked &&
+            if (!falling && pawn != null && (pawn.Dead || RimVisionMultiplayer.PawnLocked &&
                 (pawn.Downed || !pawn.health.capacities.CapableOf(PawnCapacityDefOf.Moving))))
             {
                 falling = true;
@@ -145,7 +145,7 @@ namespace Recovery.Rim3D
 
         static float ScreenPain(Pawn pawn)
         {
-            if (Rim3DSettings.Current.ScarPainEffects) return pawn.health.hediffSet.PainTotal;
+            if (RimVisionSettings.Current.ScarPainEffects) return pawn.health.hediffSet.PainTotal;
             if (!pawn.RaceProps.IsFlesh || pawn.Dead) return 0;
             float total = 0;
             bool hasScarPain = false;
@@ -177,7 +177,7 @@ namespace Recovery.Rim3D
             stepPhase += moved * (controller.Sneaking ? 9 : 7);
             var bob = moved > .0001f ? new Vector3(Mathf.Sin(stepPhase * .5f) * .012f,
                 Mathf.Sin(stepPhase) * (controller.Sneaking ? .007f : controller.Sprinting ? .025f : .013f), 0) : Vector3.zero;
-            var settings = Rim3DSettings.Current;
+            var settings = RimVisionSettings.Current;
             bob *= controller.Sprinting && !controller.Sneaking ? settings.RunCameraBobIntensity : settings.WalkCameraBobIntensity;
             cameraBob = Vector3.Lerp(cameraBob, Quaternion.Euler(0, yaw, 0) * bob, 1 - Mathf.Exp(-dt * 12));
             if (Time.unscaledTime >= nextHealthSample)
@@ -211,8 +211,8 @@ namespace Recovery.Rim3D
             if (!Find.TickManager.Paused)
                 heartbeatPhase += dt * Mathf.Lerp(1, 2.2f, Mathf.Clamp01(pain + 1 - health + (1 - controller.Stamina) * .5f));
             float stress = Mathf.Clamp01(pain * .55f + (1 - health) * .65f);
-            if (!Rim3DSettings.Current.Heartbeat && heartbeatAudio != null) heartbeatAudio.Stop();
-            if (Rim3DSettings.Current.Heartbeat && stress > .15f && Mathf.FloorToInt(oldBeat) != Mathf.FloorToInt(heartbeatPhase))
+            if (!RimVisionSettings.Current.Heartbeat && heartbeatAudio != null) heartbeatAudio.Stop();
+            if (RimVisionSettings.Current.Heartbeat && stress > .15f && Mathf.FloorToInt(oldBeat) != Mathf.FloorToInt(heartbeatPhase))
             {
                 if (heartbeatAudio == null)
                 {
@@ -335,7 +335,7 @@ namespace Recovery.Rim3D
             internal void DrawImmersion(Rect viewport)
             {
                 if (!_view.FirstPerson || (Event.current != null && Event.current.type != EventType.Repaint)) return;
-                var settings = Rim3DSettings.Current;
+                var settings = RimVisionSettings.Current;
                 bool effects = settings.EffectsEnabled(settings.StatusEffects);
                 float phase = Mathf.Repeat(_view.heartbeatPhase, 1);
                 float beat = Mathf.Exp(-phase * 28) + .55f * Mathf.Exp(-Mathf.Abs(phase - .18f) * 38);
@@ -737,15 +737,21 @@ namespace Recovery.Rim3D
 
             internal void RefreshColonyTab()
             {
-                if (_view.colonyWindow != null && !_view.colonyWindow.IsOpen)
+                bool hasPlayUI = Find.UIRoot is UIRoot_Play;
+                if (_view.colonyWindow != null && (!hasPlayUI || !_view.colonyWindow.IsOpen))
                 {
                     _view.colonyWindow.layer = _colonyWindowLayer;
                     _view.colonyWindow.doCloseX = _colonyWindowCloseX;
                     _view.colonyWindow = null;
                 }
+                if (!hasPlayUI)
+                {
+                    _externalUIWasBlocking = false;
+                    return;
+                }
                 // Letter actions can select a target and reopen Inspect behind the
                 // full-screen preview. Clear that selection once the dialog is gone.
-                var window = Rim3DPreview.Instance?.ActiveWindow;
+                var window = RimVisionPreview.Instance?.ActiveWindow;
                 if (window?.IsOpen == true && window.View == _view &&
                     _view.colonyWindow == null && !_view.ExternalDialogInputBlocked &&
                     Find.MainTabsRoot.OpenTab?.TabWindow is MainTabWindow_Inspect)
@@ -755,14 +761,14 @@ namespace Recovery.Rim3D
                 }
                 bool blocked = _view.ExternalInputBlocked;
                 if (_externalUIWasBlocking && !blocked)
-                    Rim3DPreview.RequestGameInputFocus?.Invoke();
+                    RimVisionPreview.RequestGameInputFocus?.Invoke();
                 _externalUIWasBlocking = blocked;
             }
 
             internal void CloseColonyTab()
             {
                 if (_view.colonyWindow == null) return;
-                if (_view.colonyWindow.IsOpen) _view.colonyWindow.Close(false);
+                if (Find.UIRoot is UIRoot_Play && _view.colonyWindow.IsOpen) _view.colonyWindow.Close(false);
                 _view.RefreshColonyTab();
             }
 
@@ -795,7 +801,7 @@ namespace Recovery.Rim3D
 
             internal void IngestFPV(Thing food)
             {
-                if (_view.SyncAction(Rim3DAction.Ingest, food)) return;
+                if (_view.SyncAction(RimVisionAction.Ingest, food)) return;
                 if (_view.controller.IsResting) { _view.SayAction("Rim3D_StandToEat".Translate().ToString()); return; }
                 if (!_view.CanIngestFPV(food))
                 { _view.SayAction("Rim3D_CannotEat".Translate().ToString()); return; }

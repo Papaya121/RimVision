@@ -1,12 +1,13 @@
-﻿using UnityEngine;
-using UnityEngine.Rendering;
+﻿using System.Collections.Generic;
+using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
         readonly FirstPersonWeaponRenderer _firstPersonWeaponRenderer;
+        internal RenderTexture FirstPersonItemTarget => _firstPersonWeaponRenderer.Output;
         Vector3 firstPersonMuzzle => _firstPersonWeaponRenderer.Muzzle;
         bool firstPersonWeaponVisible => _firstPersonWeaponRenderer.Visible;
 
@@ -27,7 +28,7 @@ namespace Recovery.Rim3D
         bool CanAimWeapon => !ApiInputBlocked(API.RimVisionInputChannels.Combat) && CanCaptureMouse && !TextInputFocused && buildTool == null && zoneTool == null && !SelectingFPVTarget &&
             ControlledPawn?.Drafted == true && ControlledPawn.equipment?.Primary?.def.IsRangedWeapon == true &&
             !controller.IsResting && !controller.IsActing && !controller.CombatRecovering &&
-            (PawnControl.ForPawn(ControlledPawn)?.IsRunning != true || Rim3DSettings.Current.ShootWhileRunningEnabled);
+            (PawnControl.ForPawn(ControlledPawn)?.IsRunning != true || RimVisionSettings.Current.ShootWhileRunningEnabled);
 
         public bool WeaponAiming => CanAimWeapon && mouseCaptured && ViewBindings.MouseHeld(1);
 
@@ -111,7 +112,12 @@ namespace Recovery.Rim3D
 
             internal Vector3 Muzzle => _firstPersonMuzzle;
             internal bool Visible => _firstPersonWeaponVisible;
-            CommandBuffer _firstPersonWeaponPass;
+            internal RenderTexture Output => _outputReady ? _overlayTarget : null;
+            readonly List<(Mesh Mesh, Matrix4x4 Transform, Material Material)> _draws = new();
+            Camera _overlayCamera;
+            RenderTexture _overlayTarget;
+            bool _outputReady;
+            Material _extensionMaterial;
             Mesh _firstPersonWeaponMesh;
             Mesh _firstPersonHandMesh;
             Vector3 _rightHandGrip;
@@ -124,9 +130,9 @@ namespace Recovery.Rim3D
             Material _firstPersonWeaponSource;
             bool _firstPersonWeaponVolume;
             static readonly int _firstPersonProjectionId = Shader.PropertyToID("_Rim3DFirstPersonProjection");
+            static readonly int _firstPersonLightId = Shader.PropertyToID("_Rim3DFirstPersonLight");
             Vector3 _firstPersonMuzzle;
             bool _firstPersonWeaponVisible;
-            MaterialPropertyBlock _extensionProperties;
             Bounds _weaponAimBounds;
             readonly HeldCard _carriedModel = new HeldCard();
             MeshFilter[] _carriedModelParts;
@@ -162,7 +168,7 @@ namespace Recovery.Rim3D
                 _swayFrame = frame;
                 float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
                 if (!Find.TickManager.Paused)
-                    _runBlend = Mathf.MoveTowards(_runBlend, !Rim3DSettings.Current.ShootWhileRunningEnabled && thing?.def.IsRangedWeapon == true &&
+                    _runBlend = Mathf.MoveTowards(_runBlend, !RimVisionSettings.Current.ShootWhileRunningEnabled && thing?.def.IsRangedWeapon == true &&
                         PawnControl.ForPawn(pawn)?.IsRunning == true ? 1 : 0, dt * 7);
                 var target = new Vector2(Mathf.DeltaAngle(_swayLook.y, look.y),
                     Mathf.DeltaAngle(_swayLook.x, look.x)) * (-.012f / Mathf.Max(dt, .001f));
@@ -223,9 +229,9 @@ namespace Recovery.Rim3D
             internal void UpdateFirstPersonWeapon()
             {
                 _firstPersonWeaponVisible = false;
-                _firstPersonWeaponPass?.Clear();
+                _draws.Clear();
                 var pawn = _view.ControlledPawn;
-                if (_view._viewCamera.HasFrame && !_view._viewCamera.Frame.ShowFirstPersonItems || !Rim3DSettings.Current.FirstPersonItems || _view.MortarAiming || _view.cameraFlight || _view.FallPresentationActive || !_view.FirstPerson || pawn == null || _view.controller.IsResting) return;
+                if (_view._viewCamera.HasFrame && !_view._viewCamera.Frame.ShowFirstPersonItems || !RimVisionSettings.Current.FirstPersonItems || _view.MortarAiming || _view.cameraFlight || _view.FallPresentationActive || !_view.FirstPerson || pawn == null || _view.controller.IsResting) return;
                 if (_view.SniperScopeOpacity >= .99f) return;
                 // Capture the native attack before its job returns to manual control.
                 _ = _view.controller.CombatRecovering;
@@ -236,7 +242,7 @@ namespace Recovery.Rim3D
                 if (!pawn.Drafted && weapon == null) return;
                 bool unarmed = weapon == null;
                 bool weaponVolume = !unarmed && carried == null && weapon.def.IsRangedWeapon;
-                if (unarmed && (swing <= 0 || !Rim3DSettings.Current.FirstPersonHands)) return;
+                if (unarmed && (swing <= 0 || !RimVisionSettings.Current.FirstPersonHands)) return;
                 var graphic = !unarmed && !weapon.Destroyed ? HeldThingGraphic(weapon) : null;
                 if (!unarmed && graphic == null && HeldHumanPawn(weapon) == null) return;
                 bool animal = !unarmed && IsHeldAnimal(weapon);
@@ -251,7 +257,10 @@ namespace Recovery.Rim3D
                     if (carried != null && _view._heldThingPresentation.CreateCarriedModel(_carriedModel, carried, graphic))
                     {
                         _carriedModel.Object.SetActive(false);
-                        _carriedModelParts = _carriedModel.Object.GetComponentsInChildren<MeshFilter>(true);
+                        var modelRoot = _carriedModel.Object.transform;
+                        _carriedModelParts = new MeshFilter[modelRoot.childCount];
+                        for (int i = 0; i < _carriedModelParts.Length; i++)
+                            _carriedModelParts[i] = modelRoot.GetChild(i).GetComponent<MeshFilter>();
                         _carriedModelMaterials = new Material[_carriedModelParts.Length];
                     }
                 }
@@ -262,7 +271,7 @@ namespace Recovery.Rim3D
                     _firstPersonWeaponMaterial = new Material(weaponShader) { hideFlags = HideFlags.DontSave };
                     _view.materials.Add(_firstPersonWeaponMaterial);
                     _firstPersonHandMaterial = new Material(weaponShader) { hideFlags = HideFlags.DontSave };
-                    _firstPersonHandMaterial.mainTexture = Texture2D.whiteTexture;
+                    SetItemTexture(_firstPersonHandMaterial, Texture2D.whiteTexture, Vector2.one, Vector2.zero);
                     _firstPersonHandMaterial.SetFloat("_UseMask", 0);
                     _firstPersonHandMaterial.SetFloat("_HandShading", 1);
                     _firstPersonHandMesh = HeldThingPresentation.CreateHandMesh();
@@ -281,17 +290,22 @@ namespace Recovery.Rim3D
                     _muzzleFlashMesh.name = "RimVision first person muzzle flash";
                     _view.meshes.Add(_muzzleFlashMesh);
                     _muzzleFlashMaterial = new Material(weaponShader) { hideFlags = HideFlags.DontSave };
-                    _muzzleFlashMaterial.mainTexture = ModAssets.LoadTexture("textures/things/mote/ShotFlash");
+                    SetItemTexture(_muzzleFlashMaterial, ModAssets.LoadTexture("textures/things/mote/ShotFlash"), Vector2.one, Vector2.zero);
                     _muzzleFlashMaterial.SetFloat("_Flash", 1);
                     _view.materials.Add(_muzzleFlashMaterial);
-                    _firstPersonWeaponPass = new CommandBuffer { name = "RimVision first person weapon" };
+                    var cameraObject = new GameObject("RimVision item camera") { hideFlags = HideFlags.DontSave };
+                    cameraObject.transform.SetParent(_view.root.transform, false);
+                    _overlayCamera = cameraObject.AddComponent<Camera>();
+                    _overlayCamera.enabled = false;
+                    _overlayCamera.cullingMask = 0;
+                    _overlayCamera.clearFlags = CameraClearFlags.SolidColor;
+                    _overlayCamera.backgroundColor = Color.clear;
+                    Camera.onPreRender += DrawItems;
                 }
                 if (unarmed)
                 {
                     _firstPersonWeaponSource = null;
-                    _firstPersonWeaponMaterial.mainTexture = Texture2D.whiteTexture;
-                    _firstPersonWeaponMaterial.mainTextureScale = Vector2.one;
-                    _firstPersonWeaponMaterial.mainTextureOffset = Vector2.zero;
+                    SetItemTexture(_firstPersonWeaponMaterial, Texture2D.whiteTexture, Vector2.one, Vector2.zero);
                     _firstPersonWeaponMaterial.SetColor("_Color", pawn.story?.SkinColor ?? new Color(.65f, .45f, .32f));
                     _firstPersonWeaponMaterial.SetFloat("_UseMask", 0);
                 }
@@ -351,9 +365,7 @@ namespace Recovery.Rim3D
                         _firstPersonWeaponMesh.triangles = new[] {0,1,2,0,2,3,2,1,0,3,2,0};
                         _firstPersonWeaponMesh.RecalculateBounds();
                     }
-                    _firstPersonWeaponMaterial.mainTexture = source.mainTexture;
-                    _firstPersonWeaponMaterial.mainTextureScale = source.mainTextureScale;
-                    _firstPersonWeaponMaterial.mainTextureOffset = source.mainTextureOffset;
+                    SetItemTexture(_firstPersonWeaponMaterial, source.mainTexture, source.mainTextureScale, source.mainTextureOffset);
                     _firstPersonWeaponMaterial.SetColor("_Color", source.HasProperty("_Color") ? source.GetColor("_Color") : Color.white);
                     var mask = source.HasProperty("_MaskTex") ? source.GetTexture("_MaskTex") : null;
                     _firstPersonWeaponMaterial.SetTexture("_MaskTex", mask != null ? mask : Texture2D.blackTexture);
@@ -465,23 +477,25 @@ namespace Recovery.Rim3D
                     RightHandScale = new Vector3(.16f / itemScale.x, .14f / itemScale.y, .14f / itemScale.z),
                     LeftHandScale = new Vector3(.17f / itemScale.x, .13f / itemScale.y, .15f / itemScale.z),
                     Muzzle = _weaponMuzzle + Vector3.right * .015f, DrawItem = true,
-                    DrawRightHand = Rim3DSettings.Current.FirstPersonHands && carried == null && !unarmed && (melee || weaponVolume) && hasRightHand,
-                    DrawLeftHand = Rim3DSettings.Current.FirstPersonHands && carried == null && !unarmed && weaponVolume && hasLeftHand
+                    DrawRightHand = RimVisionSettings.Current.FirstPersonHands && carried == null && !unarmed && (melee || weaponVolume) && hasRightHand,
+                    DrawLeftHand = RimVisionSettings.Current.FirstPersonHands && carried == null && !unarmed && weaponVolume && hasLeftHand
                 };
                 API.RimVisionPresentation.AnimateWeapon(new API.RimVisionAnimationContext(pawn, weapon, _view.map, pawn,
                     true, carried != null, _view._aimBlend, _view._weaponRecoil, _view.controller.LastMeleeAttackTick), ref animation);
-                matrix = Matrix4x4.TRS(animation.Pose.Position, animation.Pose.Rotation.normalized, animation.Scale);
-                // Keep the completed world color, then depth-test the viewmodel against itself.
-                _firstPersonWeaponPass.ClearRenderTarget(true, false, Color.clear);
+                matrix = Matrix4x4.TRS(animation.Pose.Position, animation.Pose.NormalizedRotation, animation.Scale);
                 var projection = GL.GetGPUProjectionMatrix(_view.camera.projectionMatrix, true);
                 _firstPersonWeaponMaterial.SetMatrix(_firstPersonProjectionId, projection);
                 if (animation.DrawItem && animation.Mesh != null)
                 {
-                    if (_extensionProperties == null) _extensionProperties = new MaterialPropertyBlock();
-                    _extensionProperties.Clear();
-                    _extensionProperties.SetMatrix(_firstPersonProjectionId, projection);
-                    _firstPersonWeaponPass.DrawMesh(animation.Mesh, matrix, animation.Material != null ? animation.Material : _firstPersonWeaponMaterial,
-                        0, 0, _extensionProperties);
+                    var extensionSource = animation.Material ?? _firstPersonWeaponMaterial;
+                    if (_extensionMaterial == null || _extensionMaterial.shader != extensionSource.shader)
+                    {
+                        if (_extensionMaterial != null) UnityEngine.Object.Destroy(_extensionMaterial);
+                        _extensionMaterial = new Material(extensionSource) { hideFlags = HideFlags.DontSave };
+                    }
+                    else _extensionMaterial.CopyPropertiesFromMaterial(extensionSource);
+                    _extensionMaterial.SetMatrix(_firstPersonProjectionId, projection);
+                    _draws.Add((animation.Mesh, matrix, _extensionMaterial));
                 }
                 else if (animation.DrawItem && carried != null && _carriedModel.Model)
                 {
@@ -492,36 +506,42 @@ namespace Recovery.Rim3D
                         if (material == null)
                         {
                             var modelSource = _carriedModelParts[i].GetComponent<MeshRenderer>().sharedMaterial;
-                            material = new Material(_firstPersonWeaponMaterial) { hideFlags = HideFlags.DontSave };
-                            material.CopyPropertiesFromMaterial(modelSource);
-                            material.SetFloat("_Cull", modelSource.HasProperty("_Cull") ? modelSource.GetFloat("_Cull") : 0);
+                            material = new Material(_firstPersonWeaponMaterial.shader) { hideFlags = HideFlags.DontSave };
+                            SetItemTexture(material, modelSource.mainTexture, modelSource.mainTextureScale, modelSource.mainTextureOffset);
+                            material.SetColor("_Color", modelSource.color);
+                            var mask = modelSource.GetTexture("_MaskTex");
+                            bool useMask = mask != null && modelSource.GetFloat("_UseMask") > .5f;
+                            material.SetTexture("_MaskTex", useMask ? mask : Texture2D.blackTexture);
+                            material.SetFloat("_UseMask", useMask ? 1 : 0);
+                            material.SetColor("_ColorTwo", useMask ? modelSource.GetColor("_ColorTwo") : Color.white);
+                            material.SetFloat("_Cull", modelSource.GetFloat("_Cull"));
                             _carriedModelMaterials[i] = material;
                         }
                         material.SetMatrix(_firstPersonProjectionId, projection);
-                        _firstPersonWeaponPass.DrawMesh(_carriedModelParts[i].sharedMesh, modelMatrix, material, 0, 0);
+                        _draws.Add((_carriedModelParts[i].sharedMesh, modelMatrix, material));
                     }
                 }
                 else if (animation.DrawItem && unarmed)
                 {
                     _firstPersonHandMaterial.SetColor("_Color", pawn.story?.SkinColor ?? new Color(.65f, .45f, .32f));
                     _firstPersonHandMaterial.SetMatrix(_firstPersonProjectionId, projection);
-                    _firstPersonWeaponPass.DrawMesh(_firstPersonHandMesh, matrix, _firstPersonHandMaterial, 0, 0);
-                    _view._outlines.DrawFirstPersonOutline(_firstPersonWeaponPass, _firstPersonHandMesh, matrix, projection, _view.Target.height);
+                    _draws.Add((_firstPersonHandMesh, matrix, _firstPersonHandMaterial));
+                    QueueHandOutline(matrix, projection);
                 }
-                else if (animation.DrawItem) _firstPersonWeaponPass.DrawMesh(_firstPersonWeaponMesh, matrix, _firstPersonWeaponMaterial, 0, 0);
+                else if (animation.DrawItem) _draws.Add((_firstPersonWeaponMesh, matrix, _firstPersonWeaponMaterial));
                 _firstPersonHandMaterial.SetColor("_Color", pawn.story?.SkinColor ?? new Color(.65f, .45f, .32f));
                 _firstPersonHandMaterial.SetMatrix(_firstPersonProjectionId, projection);
                 if (animation.DrawRightHand)
                 {
-                    var handMatrix = matrix * Matrix4x4.TRS(animation.RightHand.Position, animation.RightHand.Rotation.normalized, animation.RightHandScale);
-                    _firstPersonWeaponPass.DrawMesh(_firstPersonHandMesh, handMatrix, _firstPersonHandMaterial, 0, 0);
-                    _view._outlines.DrawFirstPersonOutline(_firstPersonWeaponPass, _firstPersonHandMesh, handMatrix, projection, _view.Target.height);
+                    var handMatrix = matrix * Matrix4x4.TRS(animation.RightHand.Position, animation.RightHand.NormalizedRotation, animation.RightHandScale);
+                    _draws.Add((_firstPersonHandMesh, handMatrix, _firstPersonHandMaterial));
+                    QueueHandOutline(handMatrix, projection);
                 }
                 if (animation.DrawLeftHand)
                 {
-                    var handMatrix = matrix * Matrix4x4.TRS(animation.LeftHand.Position, animation.LeftHand.Rotation.normalized, animation.LeftHandScale);
-                    _firstPersonWeaponPass.DrawMesh(_firstPersonHandMesh, handMatrix, _firstPersonHandMaterial, 0, 0);
-                    _view._outlines.DrawFirstPersonOutline(_firstPersonWeaponPass, _firstPersonHandMesh, handMatrix, projection, _view.Target.height);
+                    var handMatrix = matrix * Matrix4x4.TRS(animation.LeftHand.Position, animation.LeftHand.NormalizedRotation, animation.LeftHandScale);
+                    _draws.Add((_firstPersonHandMesh, handMatrix, _firstPersonHandMaterial));
+                    QueueHandOutline(handMatrix, projection);
                 }
                 _firstPersonMuzzle = matrix.MultiplyPoint3x4(animation.Muzzle);
                 if (animation.DrawItem && carried == null && !unarmed && weapon.def.IsRangedWeapon && _muzzleFlashMaterial.mainTexture != null)
@@ -532,30 +552,82 @@ namespace Recovery.Rim3D
                         _muzzleFlashMaterial.SetMatrix(_firstPersonProjectionId, projection);
                         _muzzleFlashMaterial.SetColor("_Color", new Color(1, 1, 1, flash));
                         var flashMatrix = Matrix4x4.TRS(_firstPersonMuzzle, Quaternion.identity, Vector3.one * .3f);
-                        _firstPersonWeaponPass.DrawMesh(_muzzleFlashMesh, flashMatrix, _muzzleFlashMaterial, 0, 0);
+                        _draws.Add((_muzzleFlashMesh, flashMatrix, _muzzleFlashMaterial));
                     }
                 }
                 _firstPersonWeaponVisible = carried == null && animation.DrawItem;
             }
 
-            internal void Render(RenderTexture target)
+            static void SetItemTexture(Material material, Texture texture, Vector2 scale, Vector2 offset)
             {
-                if (_firstPersonWeaponPass == null) return;
+                material.mainTexture = texture;
+                material.mainTextureScale = scale;
+                material.mainTextureOffset = offset;
+            }
+
+            void QueueHandOutline(Matrix4x4 matrix, Matrix4x4 projection)
+            {
+                var material = _view._outlines.FirstPersonOutline(projection, _view.Target.height);
+                if (material != null) _draws.Add((_firstPersonHandMesh, matrix, material));
+            }
+
+            void DrawItems(Camera camera)
+            {
+                if (camera != _overlayCamera) return;
+                foreach (var draw in _draws)
+                    if (draw.Material.SetPass(0)) Graphics.DrawMeshNow(draw.Mesh, draw.Transform);
+            }
+
+            internal void Render(RenderTexture target, GameLightingRenderer lighting, Color ambient, Color sun)
+            {
+                _outputReady = false;
+                if (_draws.Count == 0 || target == null) return;
+                if (_overlayTarget == null || _overlayTarget.width != target.width || _overlayTarget.height != target.height)
+                {
+                    ReleaseTarget();
+                    _overlayTarget = new RenderTexture(target.width, target.height, 24, RenderTextureFormat.ARGB32)
+                    {
+                        name = "RimVision first person items", hideFlags = HideFlags.DontSave,
+                        filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
+                    };
+                }
+                if (!_overlayTarget.IsCreated() && !_overlayTarget.Create()) return;
+                var pawn = _view.ControlledPawn;
+                float brightness = pawn == null ? 1f : lighting.FirstPersonBrightness(_view.map, pawn.Position, ambient, sun);
+                foreach (var draw in _draws)
+                    if (draw.Material.HasProperty(_firstPersonLightId)) draw.Material.SetFloat(_firstPersonLightId, brightness);
                 var previous = RenderTexture.active;
+                _overlayCamera.targetTexture = _overlayTarget;
                 try
                 {
-                    Graphics.SetRenderTarget(target);
-                    Graphics.ExecuteCommandBuffer(_firstPersonWeaponPass);
+                    _overlayCamera.Render();
+                    _outputReady = true;
                 }
                 finally
                 {
-                    RenderTexture.active = previous;
+                    _overlayCamera.targetTexture = null;
+                    if (RenderTexture.active != previous) RenderTexture.active = previous;
                 }
+            }
+
+            void ReleaseTarget()
+            {
+                _outputReady = false;
+                if (_overlayTarget == null) return;
+                _overlayTarget.Release();
+                UnityEngine.Object.Destroy(_overlayTarget);
+                _overlayTarget = null;
             }
 
             internal void DisposeFirstPersonWeapon()
             {
-                _extensionProperties = null;
+                Camera.onPreRender -= DrawItems;
+                ReleaseTarget();
+                if (_overlayCamera != null) UnityEngine.Object.Destroy(_overlayCamera.gameObject);
+                _overlayCamera = null;
+                if (_extensionMaterial != null) UnityEngine.Object.Destroy(_extensionMaterial);
+                _extensionMaterial = null;
+                _draws.Clear();
                 _swayPawn = null;
                 _swayThing = null;
                 _swayFrame = -1;
@@ -566,11 +638,6 @@ namespace Recovery.Rim3D
                 ClearCarriedModel();
                 if (_sniperScopeMask != null) UnityEngine.Object.Destroy(_sniperScopeMask);
                 _sniperScopeMask = null;
-                if (_firstPersonWeaponPass != null)
-                {
-                    _firstPersonWeaponPass.Release();
-                    _firstPersonWeaponPass = null;
-                }
                 _firstPersonWeaponVisible = false;
                 _firstPersonWeaponSource = null;
                 _firstPersonWeaponVolume = false;

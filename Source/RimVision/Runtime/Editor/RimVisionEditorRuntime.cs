@@ -8,9 +8,9 @@ using HarmonyLib;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
-    static class Rim3DEditorRuntime
+    static class RimVisionEditorRuntime
     {
         static readonly Type[] BootstrapPatches =
         {
@@ -39,7 +39,7 @@ namespace Recovery.Rim3D
 
         internal static void ApplyGameplayPatches(Harmony harmony)
         {
-            foreach (var type in typeof(Rim3DMod).Assembly.GetTypes())
+            foreach (var type in typeof(RimVisionMod).Assembly.GetTypes())
             {
                 // Ordinary runtime classes can inherit methods named Cleanup,
                 // which Harmony interprets as patch lifecycle callbacks.
@@ -92,7 +92,7 @@ namespace Recovery.Rim3D
         {
             if (__0 == typeof(Mod) && !LoadedModManager.RunningMods.Any(mod =>
                 mod.PackageIdPlayerFacing == "papaya.rimvision"))
-                __result = __result.Where(type => type != typeof(Rim3DMod));
+                __result = __result.Where(type => type != typeof(RimVisionMod));
         }
     }
     [HarmonyPatch(typeof(LoadedModManager), "get_ModHandles")]
@@ -101,7 +101,7 @@ namespace Recovery.Rim3D
         static void Postfix(ref IEnumerable<Mod> __result)
         {
             // Also tolerate a stale handle from an earlier editor Play session.
-            __result = __result.Where(mod => !(mod is Rim3DMod) || mod.Content != null);
+            __result = __result.Where(mod => !(mod is RimVisionMod) || mod.Content != null);
         }
     }
     [HarmonyPatch(typeof(LoadedModManager),"CreateModClasses")]
@@ -109,11 +109,11 @@ namespace Recovery.Rim3D
     {
         static void Prefix(Dictionary<Type, Mod> ___runningModClasses)
         {
-            if (___runningModClasses.TryGetValue(typeof(Rim3DMod), out var handle) && handle.Content == null)
-                ___runningModClasses.Remove(typeof(Rim3DMod));
+            if (___runningModClasses.TryGetValue(typeof(RimVisionMod), out var handle) && handle.Content == null)
+                ___runningModClasses.Remove(typeof(RimVisionMod));
             var content=LoadedModManager.RunningMods.FirstOrDefault(mod=>mod.PackageIdPlayerFacing=="papaya.rimvision");
             if(content==null)return;
-            var assembly=typeof(Rim3DMod).Assembly;
+            var assembly=typeof(RimVisionMod).Assembly;
             if(content.assemblies.loadedAssemblies.Contains(assembly))return;
             content.assemblies.loadedAssemblies.Add(assembly);
             GenTypes.ClearCache();
@@ -126,7 +126,7 @@ namespace Recovery.Rim3D
     {
         static void Postfix(ref IEnumerable<Assembly> __result)
         {
-            __result=__result.Concat(new[]{typeof(Rim3DMod).Assembly}).Distinct();
+            __result=__result.Concat(new[]{typeof(RimVisionMod).Assembly}).Distinct();
         }
     }
     [HarmonyPatch(typeof(GenTypes),"GetTypeInAnyAssembly",new[]{typeof(string),typeof(string)})]
@@ -134,8 +134,8 @@ namespace Recovery.Rim3D
     {
         static bool Prefix(string __0,ref Type __result)
         {
-            if(string.IsNullOrEmpty(__0) || !__0.StartsWith("Recovery.Rim3D.",StringComparison.Ordinal))return true;
-            var type=typeof(Rim3DMod).Assembly.GetType(__0.Split(',')[0].Trim(),false);
+            if(string.IsNullOrEmpty(__0) || !__0.StartsWith("RimVision.",StringComparison.Ordinal))return true;
+            var type=typeof(RimVisionMod).Assembly.GetType(__0.Split(',')[0].Trim(),false);
             if(type==null)return true;
             __result=type;return false;
         }

@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <RimVision_ModDescription>
-v0.0.5.3
+v0.0.6
 
 RIMVISION
 
@@ -35,7 +35,7 @@ Q: отменить действие.
 
 ТРЕБОВАНИЯ
 
-• RimWorld 1.6.
+• RimWorld 1.7.
 • Harmony, загруженный раньше RimVision.
 
 СОВМЕСТИМОСТЬ

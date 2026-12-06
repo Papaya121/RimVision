@@ -5,7 +5,7 @@ using HarmonyLib;
 using LudeonTK;
 using Verse;
 
-namespace Recovery.Rim3D.Multiplayer
+namespace RimVision.Multiplayer
 {
     [HarmonyPatch]
     static class DebugActionIdentity

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     [Flags]
     public enum RimVisionCameraMode { Overview = 1, Pawn = 2, Mortar = 4, Falling = 8, Transition = 16 }

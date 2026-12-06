@@ -5,7 +5,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed class RoofProfile : IExposable
     {
@@ -43,12 +43,12 @@ namespace Recovery.Rim3D
             return _outline.Contains(cell);
         }
 
-        internal float Height(float x, float z)
+        internal float Rise(float x, float z)
         {
             Prepare();
             int ix = Mathf.Clamp(Mathf.RoundToInt((x - _minX) * 2), 0, _width * 2);
             int iz = Mathf.Clamp(Mathf.RoundToInt((z - _minZ) * 2), 0, _depth * 2);
-            return 2.12f + _heights[ix, iz];
+            return _heights[ix, iz];
         }
 
         void Prepare()
@@ -248,6 +248,8 @@ namespace Recovery.Rim3D
                 float maxX = cell.x + 1 + _view.RoofOverhang(cell + IntVec3.East, profile);
                 float minZ = cell.z - _view.RoofOverhang(cell + IntVec3.South, profile);
                 float maxZ = cell.z + 1 + _view.RoofOverhang(cell + IntVec3.North, profile);
+                float roofBase = _view.SpatialRoofHeight;
+                float ceilingHeight = _view.SpatialCeilingHeight;
                 for (int z = 0; z < 2; z++)
                 for (int x = 0; x < 2; x++)
                 {
@@ -255,10 +257,10 @@ namespace Recovery.Rim3D
                     float right = x == 0 ? cell.x + .5f : maxX;
                     float bottom = z == 0 ? minZ : cell.z + .5f;
                     float upper = z == 0 ? cell.z + .5f : maxZ;
-                    var a = new Vector3(left, profile.Height(left, bottom), bottom);
-                    var b = new Vector3(left, profile.Height(left, upper), upper);
-                    var c = new Vector3(right, profile.Height(right, upper), upper);
-                    var d = new Vector3(right, profile.Height(right, bottom), bottom);
+                    var a = new Vector3(left, roofBase + profile.Rise(left, bottom), bottom);
+                    var b = new Vector3(left, roofBase + profile.Rise(left, upper), upper);
+                    var c = new Vector3(right, roofBase + profile.Rise(right, upper), upper);
+                    var d = new Vector3(right, roofBase + profile.Rise(right, bottom), bottom);
                     if (a.y + c.y >= b.y + d.y)
                     { RoofTriangle(top, a, b, c); RoofTriangle(top, a, c, d); }
                     else
@@ -268,8 +270,8 @@ namespace Recovery.Rim3D
                     if (x == 0) _view.RoofEdge(cell, profile, sides, b, a, IntVec3.West);
                     if (x == 1) _view.RoofEdge(cell, profile, sides, d, c, IntVec3.East);
                 }
-                sides.Quad(new Vector3(minX, 2, minZ), new Vector3(maxX, 2, minZ),
-                    new Vector3(maxX, 2, maxZ), new Vector3(minX, 2, maxZ), Vector3.down,
+                sides.Quad(new Vector3(minX, ceilingHeight, minZ), new Vector3(maxX, ceilingHeight, minZ),
+                    new Vector3(maxX, ceilingHeight, maxZ), new Vector3(minX, ceilingHeight, maxZ), Vector3.down,
                     Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
             }
 
@@ -282,7 +284,8 @@ namespace Recovery.Rim3D
                 if (neighbor.InBounds(_view.map) && _view.map.roofGrid.RoofAt(neighbor)?.isNatural == false &&
                     _view.map.GetComponent<RoofStyles>().At(neighbor) == profile) return;
                 bool outer = !profile.Contains(neighbor) || neighbor.InBounds(_view.map) && _view.map.roofGrid.Roofed(neighbor);
-                float baseA = outer ? 2 : a.y - .12f, baseB = outer ? 2 : b.y - .12f;
+                float ceiling = _view.SpatialCeilingHeight;
+                float baseA = outer ? ceiling : a.y - RoofThickness, baseB = outer ? ceiling : b.y - RoofThickness;
                 geometry.Quad(new Vector3(a.x, baseA, a.z), a, b, new Vector3(b.x, baseB, b.z),
                     new Vector3(offset.x, 0, offset.z), Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
             }

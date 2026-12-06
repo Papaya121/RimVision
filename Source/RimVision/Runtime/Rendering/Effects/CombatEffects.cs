@@ -4,13 +4,13 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     [HarmonyPatch(typeof(FleckMaker), nameof(FleckMaker.ThrowHorseshoe))]
     static class HorseshoeThrowVisualPatch
     {
         static void Postfix(Pawn __0, IntVec3 __1) =>
-            Rim3DPreview.Instance?.ActiveWindow?.View?.StartHorseshoeThrow(__0, __1);
+            RimVisionPreview.Instance?.ActiveWindow?.View?.StartHorseshoeThrow(__0, __1);
     }
 
     public sealed partial class MapView
@@ -96,7 +96,7 @@ namespace Recovery.Rim3D
                     _horseshoeMaterial = _view.NewMaterial(texture, Color.white, false);
                 }
                 var visual = _horseshoePool.Count > 0 ? _horseshoePool.Pop() :
-                    new HorseshoeVisual { Object = EffectCard("RimVision horseshoe", _horseshoeMaterial) };
+                    new HorseshoeVisual { Object = EffectCard("RimVision horseshoe", _horseshoeMaterial, false) };
                 if (visual.Object == null) return;
                 visual.Origin = pawn.DrawPos;
                 visual.Target = target.ToVector3Shifted();
@@ -137,8 +137,8 @@ namespace Recovery.Rim3D
                 }
             }
 
-            int HorseshoeTick => Rim3DMultiplayer.Active && Rim3DMultiplayer.MapTicks != null
-                ? Rim3DMultiplayer.MapTicks(_view.map) : Find.TickManager.TicksGame;
+            int HorseshoeTick => RimVisionMultiplayer.Active && RimVisionMultiplayer.MapTicks != null
+                ? RimVisionMultiplayer.MapTicks(_view.map) : Find.TickManager.TicksGame;
 
             sealed class ShotVisual
             {
@@ -386,9 +386,7 @@ namespace Recovery.Rim3D
                     var cell = flash.Object.transform.localPosition.ToIntVec3();
                     flash.Object.SetActive(cell.InBounds(_view.map) && !_view.map.fogGrid.IsFogged(cell));
                     flash.Object.transform.localScale = Vector3.one * flash.Size * Mathf.Lerp(1, .55f, age);
-                    _effectProperties.Clear();
-                    _effectProperties.SetColor("_Color", new Color(1, .85f, .5f, 1 - age));
-                    flash.Renderer.SetPropertyBlock(_effectProperties);
+                    flash.Renderer.sharedMaterial.SetColor("_Color", new Color(1, .85f, .5f, 1 - age));
                 }
             }
 

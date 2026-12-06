@@ -4,7 +4,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -101,6 +101,7 @@ namespace Recovery.Rim3D
 
             internal void DrawItemVolume(Thing thing, Material source, Vector3 center, float width, float depth)
             {
+                var detail = WorldGeometry.DetailFor(thing.def);
                 if (thing.def.graphicData.texPath?.IndexOf("/Chunk/ChunkStone", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     if (!_view.chunkMaterials.TryGetValue(source, out var material))
@@ -110,14 +111,14 @@ namespace Recovery.Rim3D
                         material.SetFloat("_SurfaceTile", 1);
                         _view.chunkMaterials.Add(source, material);
                     }
-                    _view.Batch(material, center).Append(RockVolume, center, Quaternion.Euler(0, thing.thingIDNumber % 360, 0));
+                    _view._worldGeometry.Batch(material, center, detail).Append(RockVolume, center, Quaternion.Euler(0, thing.thingIDNumber % 360, 0));
                     return;
                 }
                 // Reuse the cached silhouette extrusion for all remaining item sprites.
                 // Transparent padding stays empty, and each stack still joins its chunk batch.
                 var sprite = _view.ConvertMaterial(source, false);
                 float halfThickness = Mathf.Min(width * .065f, depth * .09f);
-                _view.Batch(_view.WeaponVolumeMaterial(sprite), center).Append(_view.WeaponVolume(sprite, width, depth, false),
+                _view._worldGeometry.Batch(_view.WeaponVolumeMaterial(sprite), center, detail).Append(_view.WeaponVolume(sprite, width, depth, false),
                     center + Vector3.up * (halfThickness + .015f), Quaternion.Euler(90, 0, 0));
             }
 
@@ -208,7 +209,8 @@ namespace Recovery.Rim3D
                     _view.BuildingSideMaterial(wall != null ? wall.Graphic.MatAt(wall.Rotation, wall) : source);
                 var body = new Geometry();
                 body.Box(Vector3.zero, new Vector3(1, .65f, 1), new Rect(0, 0, 1, .65f));
-                body.Box(Vector3.up * 1.12f, new Vector3(1, .88f, 1), new Rect(0, 0, 1, .88f));
+                float surroundHeight = Mathf.Max(0, _view.SpatialCeilingHeight - 1.12f);
+                body.Box(Vector3.up * 1.12f, new Vector3(1, surroundHeight, 1), new Rect(0, 0, 1, surroundHeight));
                 body.Box(new Vector3(-.43f, .65f, 0), new Vector3(.14f, .47f, 1), new Rect(0, 0, .14f, .47f));
                 body.Box(new Vector3(.43f, .65f, 0), new Vector3(.14f, .47f, 1), new Rect(0, 0, .14f, .47f));
                 // Close the visible underside above the opening.

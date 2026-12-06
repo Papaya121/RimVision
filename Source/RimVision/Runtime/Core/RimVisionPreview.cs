@@ -6,13 +6,13 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     // Independent 3D rendering; pawn movement runs through the original game simulation.
     [DefaultExecutionOrder(-10000)]
-    public sealed class Rim3DPreview : MonoBehaviour
+    public sealed class RimVisionPreview : MonoBehaviour
     {
-        public static Rim3DPreview Instance { get; private set; }
+        public static RimVisionPreview Instance { get; private set; }
         public static Action RequestGameInputFocus;
 #if UNITY_EDITOR
         [Header("Editor sandbox")]
@@ -78,7 +78,7 @@ namespace Recovery.Rim3D
             if (Instance != null) return;
             var host = new GameObject("RimVision preview controller");
             DontDestroyOnLoad(host);
-            Instance = host.AddComponent<Rim3DPreview>();
+            Instance = host.AddComponent<RimVisionPreview>();
 #if UNITY_EDITOR
             Instance.UnlockAllResearchAndBuildings = UnityEditor.EditorPrefs.GetBool("Rim3D.EditorUnlockAll", false);
             Instance.InstantConstruction = UnityEditor.EditorPrefs.GetBool("Rim3D.EditorInstantConstruction", false);
@@ -104,11 +104,11 @@ namespace Recovery.Rim3D
                 if (ActiveWindow.TransferToMap(pawnMap)) Current.Game.CurrentMap = pawnMap;
             }
 
-            if (ActiveWindow?.IsOpen == true && Rim3DMultiplayer.PawnLocked &&
+            if (ActiveWindow?.IsOpen == true && RimVisionMultiplayer.PawnLocked &&
                 Current.ProgramState == ProgramState.Playing && Current.Game.Maps.Contains(ActiveWindow.Map) &&
                 Find.CurrentMap != ActiveWindow.Map) Current.Game.CurrentMap = ActiveWindow.Map;
 
-            if (ActiveWindow == null && Rim3DMultiplayer.PawnLocked && Current.ProgramState == ProgramState.Playing) Toggle();
+            if (ActiveWindow == null && RimVisionMultiplayer.PawnLocked && Current.ProgramState == ProgramState.Playing) Toggle();
 
             if (ActiveWindow?.IsOpen == true && ActiveWindow.View?.FirstPerson == true &&
                 ActiveWindow.View.ControlledPawn?.Map == ActiveWindow.Map && Find.CurrentMap != ActiveWindow.Map &&
@@ -123,7 +123,7 @@ namespace Recovery.Rim3D
                 (ActiveWindow.View?.ControlledPawn?.Spawned != false || ActiveWindow.View.ControlledPawn.Dead)))
                 ActiveWindow.Close(false);
 
-            if (ActiveWindow?.View?.CloseAfterCameraReturn == true && !Rim3DMultiplayer.PawnLocked)
+            if (ActiveWindow?.View?.CloseAfterCameraReturn == true && !RimVisionMultiplayer.PawnLocked)
             {
                 ActiveWindow.Close(false);
                 ActiveWindow = null;
@@ -158,7 +158,7 @@ namespace Recovery.Rim3D
             if (ActiveWindow?.View?.FallPresentationActive == true) return;
             if (ActiveWindow != null && ActiveWindow.IsOpen)
             {
-                if (Rim3DMultiplayer.PawnLocked) return;
+                if (RimVisionMultiplayer.PawnLocked) return;
                 ActiveWindow.Close(false); ActiveWindow = null; return;
             }
             if (Current.ProgramState != ProgramState.Playing || Find.CurrentMap == null || LongEventHandler.ShouldWaitForEvent) return;
@@ -228,6 +228,7 @@ namespace Recovery.Rim3D
         TimeSpeed previousSpeed;
         bool speedOverridden;
         bool initialPerspectivePending;
+        readonly ViewComposite _viewComposite = new ViewComposite();
         public MapView View { get; private set; }
         bool NativeViewOpen => WorldRendererUtility.WorldSelected || Find.MainTabsRoot.OpenTab == MainButtonDefOf.Architect;
         internal bool CoversNativeMap => IsOpen && Current.Game == game && Current.ProgramState == ProgramState.Playing &&
@@ -258,7 +259,7 @@ namespace Recovery.Rim3D
         public void PrepareView()
         {
             if (View != null) return;
-            View = Rim3DPreview.Instance?.TakeCachedView(Map);
+            View = RimVisionPreview.Instance?.TakeCachedView(Map);
             if (View != null) View.ResumeView();
             else
             {
@@ -303,8 +304,8 @@ namespace Recovery.Rim3D
         internal bool SelectSpatialPawn(Pawn pawn, bool smooth)
         {
             if (API.RimVisionControl.MapFor(pawn) == null || !PawnControl.CanAcquire(pawn) ||
-                Rim3DMultiplayer.Active && Rim3DMultiplayer.AvailableForLocal?.Invoke(pawn) == false ||
-                Rim3DMultiplayer.PawnLocked && Rim3DMultiplayer.PawnAllowed?.Invoke(pawn) == false ||
+                RimVisionMultiplayer.Active && RimVisionMultiplayer.AvailableForLocal?.Invoke(pawn) == false ||
+                RimVisionMultiplayer.PawnLocked && RimVisionMultiplayer.PawnAllowed?.Invoke(pawn) == false ||
                 API.RimVisionControl.MapFor(pawn) != Map && !View.HasSpatialMap(API.RimVisionControl.MapFor(pawn))) return false;
             if (!TransferToMap(API.RimVisionControl.MapFor(pawn))) { pendingSpatialPawn = pawn; return true; }
             pendingSpatialPawn = null;
@@ -320,7 +321,7 @@ namespace Recovery.Rim3D
             // Inspect and focus input in that mode too, or it blocks WASD.
             Find.Selector.ClearSelection();
             Find.MainTabsRoot.EscapeCurrentTab(false);
-            Rim3DPreview.RequestGameInputFocus?.Invoke();
+            RimVisionPreview.RequestGameInputFocus?.Invoke();
             UpdateMode();
         }
         public override void WindowUpdate()
@@ -373,22 +374,34 @@ namespace Recovery.Rim3D
             if (NativeViewOpen) return;
             base.WindowOnGUI();
         }
+        public override bool CausesMessageBackground() => CoversNativeMap;
+
         public override void DoWindowContents(Rect rect)
         {
             if (View == null) return;
+#if !UNITY_EDITOR
+            if (Event.current?.type == EventType.Repaint && RenderTexture.active != null) RenderTexture.active = null;
+#endif
             windowRect = new Rect(0, 0, UI.screenWidth, UI.screenHeight);
-            bool hideInterface = Rim3DSettings.Current.HideInterface;
-            bool showBottomControls = !hideInterface && !View.MortarAiming && Rim3DSettings.Current.BottomControls;
+            bool hideInterface = RimVisionSettings.Current.HideInterface;
+            bool antialias = RimVisionSettings.Current.AntiAliasing;
+            bool showBottomControls = !hideInterface && !View.MortarAiming && RimVisionSettings.Current.BottomControls;
             var viewport = new Rect(0, 0, rect.width, Mathf.Max(1, rect.height));
             View.BeginApiHud();
             View.Render(Mathf.RoundToInt(viewport.width * Prefs.UIScale), Mathf.RoundToInt(viewport.height * Prefs.UIScale));
-            GUI.DrawTexture(viewport, View.DisplayTarget, ScaleMode.StretchToFill, false);
+#if !UNITY_EDITOR
+            if (Event.current?.type == EventType.Repaint && RenderTexture.active != null) RenderTexture.active = null;
+#endif
+            _viewComposite.Draw(viewport, View.DisplayTarget, antialias);
             if (View.MortarAiming)
             {
                 View.DrawHudElement(API.RimVisionHudElement.Mortar, viewport);
-                if (!hideInterface && Rim3DSettings.Current.BottomControls) View.DrawHudElement(API.RimVisionHudElement.Help, rect);
+                if (!hideInterface && RimVisionSettings.Current.BottomControls) View.DrawHudElement(API.RimVisionHudElement.Help, rect);
                 return;
             }
+            if (!hideInterface && !View.FallPresentationActive)
+                View.DrawHudElement(API.RimVisionHudElement.Activity, viewport);
+            _viewComposite.DrawFirstPersonItems(viewport, View.FirstPersonItemTarget, antialias);
             if (hideInterface) return;
             View.DrawHudElement(API.RimVisionHudElement.Scope, viewport);
             if (View.FallPresentationActive)
@@ -396,15 +409,15 @@ namespace Recovery.Rim3D
                 View.DrawHudElement(API.RimVisionHudElement.Fall, rect);
                 return;
             }
-            View.DrawHudElement(API.RimVisionHudElement.Activity, viewport);
+            View.DrawCarriedThingHud();
 #if UNITY_EDITOR
             View.DrawEditorBuildingNames(viewport);
 #endif
             View.DrawHudElement(API.RimVisionHudElement.Immersion, viewport);
             View.DrawHudElement(API.RimVisionHudElement.Time, viewport);
             View.DrawHudElement(API.RimVisionHudElement.Messages, viewport);
-            View.DrawHudElement(API.RimVisionHudElement.Character, viewport, Rim3DSettings.Current.CharacterHud);
-            View.DrawHudElement(API.RimVisionHudElement.Needs, viewport, Rim3DSettings.Current.NeedsHud);
+            View.DrawHudElement(API.RimVisionHudElement.Character, viewport, RimVisionSettings.Current.CharacterHud);
+            View.DrawHudElement(API.RimVisionHudElement.Needs, viewport, RimVisionSettings.Current.NeedsHud);
             View.DrawHudElement(API.RimVisionHudElement.Acceleration, viewport);
             View.DrawHudElement(API.RimVisionHudElement.Minigame, viewport);
             View.DrawHudElement(API.RimVisionHudElement.Controls, viewport);
@@ -415,15 +428,15 @@ namespace Recovery.Rim3D
             if (View.FirstPerson && !View.Controller.InputBlocked)
             {
                 View.DrawHudElement(API.RimVisionHudElement.Crosshair, viewport,
-                    Rim3DSettings.Current.Crosshair && View.CanCaptureMouse && View.SniperScopeOpacity <= 0);
-                if (Rim3DSettings.Current.CombatFeedback) View.DrawHudElement(API.RimVisionHudElement.CombatFeedback, viewport);
+                    RimVisionSettings.Current.Crosshair && View.CanCaptureMouse && View.SniperScopeOpacity <= 0);
+                if (RimVisionSettings.Current.CombatFeedback) View.DrawHudElement(API.RimVisionHudElement.CombatFeedback, viewport);
             }
             View.DrawHudElement(API.RimVisionHudElement.Letters, viewport);
             View.DrawHudElement(API.RimVisionHudElement.Extensions, viewport);
         }
         public override void Close(bool doCloseSound = true)
         {
-            if (Rim3DMultiplayer.PawnLocked && Current.Game == game &&
+            if (RimVisionMultiplayer.PawnLocked && Current.Game == game &&
                 Current.ProgramState == ProgramState.Playing && game.Maps.Contains(Map)) return;
             base.Close(doCloseSound);
         }
@@ -431,7 +444,7 @@ namespace Recovery.Rim3D
         {
             try
             {
-                if (View != null && Rim3DPreview.Instance?.CacheView(View, game) == true) View = null;
+                if (View != null && RimVisionPreview.Instance?.CacheView(View, game) == true) View = null;
             }
             finally { DisposeView(); base.PostClose(); }
         }
@@ -443,7 +456,11 @@ namespace Recovery.Rim3D
             View?.OpenGameMenu();
             Event.current?.Use();
         }
-        public void DisposeView() { View?.Dispose(); View = null; RestoreSpeed(); }
+        public void DisposeView()
+        {
+            try { View?.Dispose(); }
+            finally { View = null; _viewComposite.Dispose(); RestoreSpeed(); }
+        }
     }
 
     public sealed partial class MapView : IDisposable
@@ -452,11 +469,13 @@ namespace Recovery.Rim3D
         const int ChunkSize = 16;
         const float PawnVisualScale = 1.75f;
         readonly Map map;
+        RoofStyles _subscribedRoofStyles;
         readonly GameObject root;
         readonly Camera camera;
+        readonly OffscreenCameraRendering _offscreenCameraRendering;
         readonly Shader shader;
         readonly Shader groundShadowShader;
-        readonly AmbientOcclusion _ambientOcclusion;
+        AmbientOcclusion _ambientOcclusion;
         readonly Dictionary<Material, Material> groundShadowMaterials = new Dictionary<Material, Material>();
         readonly Light sunlight;
         readonly Material skyMaterial;
@@ -468,11 +487,9 @@ namespace Recovery.Rim3D
         readonly Dictionary<Pawn, Transform> pawnCards = new Dictionary<Pawn, Transform>();
         readonly Dictionary<Building_Door, Transform> doors = new Dictionary<Building_Door, Transform>();
         PawnControl controller = new PawnControl();
-        readonly Dictionary<Vector2Int, Dictionary<Material, Geometry>> batches = new Dictionary<Vector2Int, Dictionary<Material, Geometry>>();
-        readonly Dictionary<Renderer, Renderer> movingShadows = new Dictionary<Renderer, Renderer>();
+        readonly Dictionary<Vector2Int, Dictionary<(Material Material, ChunkDetail Detail), Geometry>> batches = new();
         readonly List<Renderer> projectedShadows = new List<Renderer>();
         bool shadowsEnabled = true;
-        readonly List<Renderer> removedShadowSources = new List<Renderer>();
         readonly Dictionary<Vector2Int, GameObject> chunkRoots = new Dictionary<Vector2Int, GameObject>();
         readonly Dictionary<TerrainDef, Material> terrainMaterials = new Dictionary<TerrainDef, Material>();
         NeighborMapRendering _neighborMapRendering;
@@ -564,6 +581,7 @@ namespace Recovery.Rim3D
             var cameraObject = new GameObject("RimVision preview camera") { hideFlags = HideFlags.DontSave };
             cameraObject.transform.SetParent(root.transform, false);
             camera = cameraObject.AddComponent<Camera>();
+            _offscreenCameraRendering = new OffscreenCameraRendering(camera, _worldGeometry.ProjectedShadowBounds, !_visualLayer);
             camera.enabled = false;
             camera.cullingMask = 1 << Layer;
             camera.clearFlags = CameraClearFlags.Skybox;
@@ -575,13 +593,12 @@ namespace Recovery.Rim3D
             camera.allowMSAA = true;
             camera.renderingPath = RenderingPath.Forward;
             camera.depthTextureMode = DepthTextureMode.None;
-            if (!_visualLayer) _ambientOcclusion = new AmbientOcclusion(camera);
             var skyShader = ModAssets.LoadShader("Rim3D/PreviewSky");
             if (skyShader != null && skyShader.isSupported)
             {
                 skyMaterial = new Material(skyShader) { hideFlags = HideFlags.DontSave };
                 materials.Add(skyMaterial);
-                cameraObject.AddComponent<Skybox>().material = skyMaterial;
+                _skyRenderer.Attach(camera, skyMaterial);
             }
             var sunObject = new GameObject("RimVision afternoon sun") { layer = Layer, hideFlags = HideFlags.DontSave };
             sunObject.transform.SetParent(root.transform, false);
@@ -589,8 +606,6 @@ namespace Recovery.Rim3D
             sunlight = sunObject.AddComponent<Light>();
             sunlight.type = LightType.Directional;
             sunlight.color = new Color(1f, .88f, .70f);
-            sunlight.cullingMask = 1 << Layer;
-            sunlight.shadows = LightShadows.None;
             sunlight.enabled = false;
             if (!_visualLayer)
             {
@@ -627,7 +642,7 @@ namespace Recovery.Rim3D
         System.Collections.Generic.IEnumerator<object> BuildSteps()
         {
             _spatialProvider = API.RimVisionSpatial.Resolve(map);
-            _lastAutoGenerateBuildings = Rim3DSettings.Current.AutoGenerateBuildings;
+            _lastAutoGenerateBuildings = RimVisionSettings.Current.AutoGenerateBuildings;
             home = new Vector3(map.Size.x * .5f, 0, map.Size.z * .5f);
             var colonists = map.mapPawns.FreeColonistsSpawned;
             if (colonists.Count > 0)
@@ -642,10 +657,11 @@ namespace Recovery.Rim3D
             hidden.SetFloat("_Ground", 1);
             hiddenGround = hidden;
             var terrainCells = terrainScratch = new Material[map.Size.x, map.Size.z];
-            ModHooks.Rim3DMeshChanged += OnMapMeshChanged;
-            map.GetComponent<RoofStyles>().Changed += MarkNeighbors;
-            ModHooks.Rim3DThingChanged += OnThingChanged;
-            ModHooks.Rim3DPawnChanged += OnPawnChanged;
+            ModHooks.RimVisionMeshChanged += OnMapMeshChanged;
+            _subscribedRoofStyles = map.GetComponent<RoofStyles>();
+            if (_subscribedRoofStyles != null) _subscribedRoofStyles.Changed += MarkNeighbors;
+            ModHooks.RimVisionThingChanged += OnThingChanged;
+            ModHooks.RimVisionPawnChanged += OnPawnChanged;
             if (!_visualLayer) LightningStrikePatch.Struck += OnLightningStrike;
             for (int z = 0; z < map.Size.z; z++)
             {
@@ -695,7 +711,7 @@ namespace Recovery.Rim3D
             {
                 geometryParent = ChunkRoot(key).transform;
                 foreach (var entry in batches[key])
-                    CreateMesh(entry.Key, entry.Value, "Map chunk " + key.x + "," + key.y);
+                    _worldGeometry.CreateMesh(entry.Key.Material, entry.Value, "Map chunk " + key.x + "," + key.y, entry.Key.Detail);
                 batches.Remove(key);
                 geometryParent = null;
                 yield return null;
@@ -723,7 +739,7 @@ namespace Recovery.Rim3D
             {
                 geometryParent = ChunkRoot(chunk.Key).transform;
                 foreach (var entry in chunk.Value)
-                    CreateMesh(entry.Key, entry.Value, "Map chunk " + chunk.Key.x + "," + chunk.Key.y);
+                    _worldGeometry.CreateMesh(entry.Key.Material, entry.Value, "Map chunk " + chunk.Key.x + "," + chunk.Key.y, entry.Key.Detail);
             }
             batches.Clear();
             geometryParent = null;
@@ -735,7 +751,6 @@ namespace Recovery.Rim3D
 
         void RemoveMovingShadows(Transform owner) => _worldGeometry.RemoveMovingShadows(owner);
 
-        void UpdateProjectedShadowBounds(Renderer source, Renderer shadow) => _worldGeometry.UpdateProjectedShadowBounds(source, shadow);
 
         static class ViewShaderIds
         {
@@ -750,6 +765,7 @@ namespace Recovery.Rim3D
             public static readonly int RoofHeight = Shader.PropertyToID("_Rim3DRoofHeight");
             public static readonly int FogColor = Shader.PropertyToID("_Rim3DFogColor");
             public static readonly int ViewRight = Shader.PropertyToID("_Rim3DViewRight");
+            public static readonly int EffectCamera = Shader.PropertyToID("_Rim3DEffectCamera");
             public static readonly int CameraPositionCorrection = Shader.PropertyToID("_Rim3DCameraPositionCorrection");
             public static readonly int ShadowOpacity = Shader.PropertyToID("_Rim3DShadowOpacity");
         }
@@ -770,9 +786,11 @@ namespace Recovery.Rim3D
             Shader.SetGlobalFloat(ViewShaderIds.RoofHeight, root.transform.position.y + SpatialRoofHeight);
             Shader.SetGlobalColor(ViewShaderIds.FogColor, horizon);
             Shader.SetGlobalVector(ViewShaderIds.ViewRight, viewRight);
+            var eye = camera.transform.position;
+            Shader.SetGlobalVector(ViewShaderIds.EffectCamera, new Vector4(eye.x, eye.y, eye.z, camera.orthographic ? 0 : 1));
             Shader.SetGlobalVector(ViewShaderIds.CameraPositionCorrection,
                 CameraMapPosition - (camera.transform.position - root.transform.position));
-            Shader.SetGlobalFloat(ViewShaderIds.ShadowOpacity, Rim3DSettings.Current.EffectsEnabled(Rim3DSettings.Current.GroundShadows) ? biomeShadowStrength * daylight * weatherDirectSun : 0);
+            Shader.SetGlobalFloat(ViewShaderIds.ShadowOpacity, RimVisionSettings.Current.EffectsEnabled(RimVisionSettings.Current.GroundShadows) ? biomeShadowStrength * daylight * weatherDirectSun : 0);
         }
         void MarkCell(IntVec3 cell)
         {
@@ -939,11 +957,11 @@ namespace Recovery.Rim3D
         {
             public MeshFilter Filter;
             public MeshRenderer Renderer;
-            public Mesh Detailed, Medium, Distant, Extreme;
+            public Mesh Detailed, Medium, Distant, Extreme, Horizon;
             public Bounds Bounds;
             public int Level;
         }
-        void ConfigureMountainLod(MeshFilter filter, MeshRenderer renderer, Material material) => _worldGeometry.ConfigureMountainLod(filter, renderer, material);
+        Mesh ConfigureMountainLod(MeshFilter filter, MeshRenderer renderer, Material material) => _worldGeometry.ConfigureMountainLod(filter, renderer, material);
         Mesh BuildMountainLodMesh(Vector2Int key, Material material, int step, Mesh detailed) => _worldGeometry.BuildMountainLodMesh(key, material, step, detailed);
         void MountainLodEdge(Geometry geometry, Vector3 center, int x, int z, int dx, int dz, int length) => _worldGeometry.MountainLodEdge(geometry, center, x, z, dx, dz, length);
         void UpdateMountainLods() => _worldGeometry.UpdateMountainLods();
@@ -1008,7 +1026,7 @@ namespace Recovery.Rim3D
                 controller.Sneaking = !blocked && _viewInput.SneakHeld;
                 controller.Sprinting = !blocked && _viewInput.SprintHeld;
                 var before = controller.Position;
-                if (!Rim3DMultiplayer.Active)
+                if (!RimVisionMultiplayer.Active)
                 {
                     var aim = _viewCamera.HasFrame ? _viewCamera.AimRay.direction : Quaternion.Euler(pitch, yaw, 0) * Vector3.forward;
                     controller.SetNativeAxes(blocked ? 0 : NativeVerticalInput, -Mathf.Asin(Mathf.Clamp(aim.y, -1, 1)) * Mathf.Rad2Deg,
@@ -1044,18 +1062,18 @@ namespace Recovery.Rim3D
         {
             if (FallPresentationActive) return false;
             if (preferred != null && API.RimVisionControl.MapFor(preferred) is Map preferredMap && preferredMap != map)
-                return HasSpatialMap(preferredMap) && Rim3DPreview.Instance?.ActiveWindow?.View == this &&
-                    Rim3DPreview.Instance.ActiveWindow.SelectSpatialPawn(preferred, smooth);
+                return HasSpatialMap(preferredMap) && RimVisionPreview.Instance?.ActiveWindow?.View == this &&
+                    RimVisionPreview.Instance.ActiveWindow.SelectSpatialPawn(preferred, smooth);
             Pawn pawn = preferred;
-            if (Rim3DMultiplayer.PawnLocked && pawn != null &&
-                Rim3DMultiplayer.PawnAllowed?.Invoke(pawn) == false) return false;
+            if (RimVisionMultiplayer.PawnLocked && pawn != null &&
+                RimVisionMultiplayer.PawnAllowed?.Invoke(pawn) == false) return false;
             if (!PawnControl.CanAcquire(pawn) || API.RimVisionControl.MapFor(pawn) != map)
             {
                 pawn = null;
                 foreach (var candidate in SpatialPawns())
                     if (PawnControl.CanAcquire(candidate) &&
-                        (!Rim3DMultiplayer.Active || Rim3DMultiplayer.AvailableForLocal?.Invoke(candidate) != false) &&
-                        (!Rim3DMultiplayer.PawnLocked || Rim3DMultiplayer.PawnAllowed?.Invoke(candidate) != false))
+                        (!RimVisionMultiplayer.Active || RimVisionMultiplayer.AvailableForLocal?.Invoke(candidate) != false) &&
+                        (!RimVisionMultiplayer.PawnLocked || RimVisionMultiplayer.PawnAllowed?.Invoke(candidate) != false))
                     { pawn = candidate; break; }
             }
             bool selectingSleeper = PawnControl.IsSleeping(pawn);
@@ -1069,7 +1087,7 @@ namespace Recovery.Rim3D
             // The FPV HUD owns the controlled pawn's presentation instead.
             Find.Selector.ClearSelection();
             Find.MainTabsRoot.EscapeCurrentTab(false);
-            Rim3DPreview.RequestGameInputFocus?.Invoke();
+            RimVisionPreview.RequestGameInputFocus?.Invoke();
             _viewCamera.SetLook(pawn.Rotation.AsAngle, 5);
             if (controller.IsResting && pawn.CurrentBed() is Building_Bed sleepingBed) _viewCamera.SetYaw(sleepingBed.Rotation.AsAngle + 180);
             controlledPawnWasSleeping = PawnControl.IsSleeping(pawn);
@@ -1086,7 +1104,7 @@ namespace Recovery.Rim3D
             destination.controller = controller;
             controller = new PawnControl();
             destination.controller.ItemNotice = destination.SayFloatingItem;
-            if (!Rim3DMultiplayer.Active && destination.ControlledPawn != null) destination.controller.NotifyMapTransfer();
+            if (!RimVisionMultiplayer.Active && destination.ControlledPawn != null) destination.controller.NotifyMapTransfer();
             destination._viewCamera.SetLook(yaw, pitch);
             if (destination.ControlledPawn != null) destination.ResetImmersion(destination.ControlledPawn);
         }
@@ -1176,7 +1194,7 @@ namespace Recovery.Rim3D
         public void TogglePerspective()
         {
             if (FallPresentationActive) return;
-            if (Rim3DMultiplayer.PawnLocked && !eventCamera)
+            if (RimVisionMultiplayer.PawnLocked && !eventCamera)
             {
                 if (!FirstPerson) EnterFirstPerson();
                 return;
@@ -1199,7 +1217,7 @@ namespace Recovery.Rim3D
         }
         public void NextPawn()
         {
-            if (FallPresentationActive || Rim3DMultiplayer.PawnLocked) return;
+            if (FallPresentationActive || RimVisionMultiplayer.PawnLocked) return;
             var candidates = SpatialPawns();
             int current = candidates.IndexOf(ControlledPawn);
             for (int i = 1; i <= candidates.Count; i++)
@@ -1212,7 +1230,7 @@ namespace Recovery.Rim3D
         bool suppressSleepHandoff;
         public bool AllPawnsSleeping { get; private set; }
         public bool AcceleratingSleep => AllPawnsSleeping ||
-            (Rim3DSettings.Current.BlockAutomaticPawnSwitch || Rim3DMultiplayer.PawnLocked) && PawnControl.IsSleeping(ControlledPawn);
+            (RimVisionSettings.Current.BlockAutomaticPawnSwitch || RimVisionMultiplayer.PawnLocked) && PawnControl.IsSleeping(ControlledPawn);
         float sleepHandoffAt = -1;
 
         void UpdateSleepControl()
@@ -1223,7 +1241,7 @@ namespace Recovery.Rim3D
             if (sleeping || !controller.IsResting) suppressSleepHandoff = false;
             controlledPawnWasSleeping = sleeping;
             if (fellAsleep) sleepHandoffAt = Time.unscaledTime + 1.8f;
-            if (!sleeping || Rim3DSettings.Current.BlockAutomaticPawnSwitch || Rim3DMultiplayer.PawnLocked) sleepHandoffAt = -1;
+            if (!sleeping || RimVisionSettings.Current.BlockAutomaticPawnSwitch || RimVisionMultiplayer.PawnLocked) sleepHandoffAt = -1;
             AllPawnsSleeping = false;
             int available = 0, asleep = 0;
             foreach (var pawn in candidates)
@@ -1250,7 +1268,7 @@ namespace Recovery.Rim3D
             {
                 eventCamera = returningFromEvent = false;
                 returnCompletedFrame = Time.frameCount;
-                if (returnTo2D && !Rim3DMultiplayer.PawnLocked)
+                if (returnTo2D && !RimVisionMultiplayer.PawnLocked)
                 {
                     Find.CameraDriver.JumpToCurrentMapLoc(returnFocus.ToIntVec3());
                     CloseAfterCameraReturn = true;
@@ -1277,26 +1295,34 @@ namespace Recovery.Rim3D
         }
         public void Render(int width, int height, bool warmup = false)
         {
-            var settings = Rim3DSettings.Current;
-            width = Mathf.RoundToInt(width * settings.RenderScale);
-            height = Mathf.RoundToInt(height * settings.RenderScale);
+            var settings = RimVisionSettings.Current;
+            float scale = settings.RenderScale;
+#if UNITY_EDITOR
+            scale *= settings.AntiAliasing ? Mathf.Sqrt(2f) : 1f;
+#endif
+            width = Mathf.RoundToInt(width * scale);
+            height = Mathf.RoundToInt(height * scale);
             width = Mathf.Clamp(width, 64, 2560); height = Mathf.Clamp(height, 64, 1440);
-            int samples = settings.AntiAliasing && SystemInfo.supportsMultisampledTextures != 0 ? 2 : 1;
-            if (Target == null || Target.width != width || Target.height != height || Target.antiAliasing != samples)
+            if (Target == null || Target.width != width || Target.height != height)
             {
                 if (Target != null) { Target.Release(); UnityEngine.Object.Destroy(Target); }
                 Target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { hideFlags = HideFlags.DontSave,
-                    antiAliasing = samples };
+                    filterMode = FilterMode.Bilinear };
                 Target.Create(); camera.targetTexture = Target;
             }
             if (!warmup && Event.current != null && Event.current.type != EventType.Repaint) return;
             UpdateSpatialMaps();
             PrepareSceneRendering(out float daylight, out Color ambient, out Color horizon, out Vector3 viewRight);
             _apiExtensions?.BeforeRender();
-            bool ambientOcclusion = !_visualLayer && _ambientOcclusion.Configure(settings.EffectsEnabled(settings.AmbientOcclusion),
-                settings.AmbientOcclusionIntensity);
-            camera.Render();
-            if (_spatialMaps != null)
+            bool requestOcclusion = !_visualLayer && settings.EffectsEnabled(settings.AmbientOcclusion);
+            if (requestOcclusion) _ambientOcclusion ??= new AmbientOcclusion(camera);
+            bool ambientOcclusion = _ambientOcclusion?.Configure(requestOcclusion, settings.AmbientOcclusionIntensity) == true;
+            _offscreenCameraRendering.Render(ambientOcclusion ? _ambientOcclusion : null, DistanceAtmosphere());
+            bool renderLayers = _spatialMaps?.HasBuiltLayers == true;
+#if !UNITY_EDITOR
+            if (ambientOcclusion) _ambientOcclusion.Render(Target, !warmup, renderLayers);
+#endif
+            if (renderLayers)
             {
                 var weatherFog = Shader.GetGlobalVector(WeatherFogId);
                 var plantWind = Shader.GetGlobalVector(PlantWindId);
@@ -1312,13 +1338,15 @@ namespace Recovery.Rim3D
                     Shader.SetGlobalColor(IndoorFogColorId, indoorFog);
                 }
             }
+#if UNITY_EDITOR
             if (ambientOcclusion) _ambientOcclusion.Render(Target, !warmup);
-            _firstPersonWeaponRenderer.Render(DisplayTarget);
+#endif
+            _firstPersonWeaponRenderer.Render(Target, _gameLighting, ambient, sunlight.color * sunlight.intensity);
         }
 
         void PrepareSceneRendering(out float daylight, out Color ambient, out Color horizon, out Vector3 viewRight)
         {
-            var settings = Rim3DSettings.Current;
+            var settings = RimVisionSettings.Current;
             UpdateGameLighting();
             UpdateGroundSnow();
             bool showShadows = settings.EffectsEnabled(settings.GroundShadows);
@@ -1331,21 +1359,6 @@ namespace Recovery.Rim3D
                     else projectedShadows[i].enabled = showShadows;
                 }
             }
-            if (showShadows)
-            {
-                removedShadowSources.Clear();
-                foreach (var entry in movingShadows)
-                {
-                    if (entry.Key == null || entry.Value == null) removedShadowSources.Add(entry.Key);
-                    else UpdateProjectedShadowBounds(entry.Key, entry.Value);
-                }
-                foreach (var source in removedShadowSources) movingShadows.Remove(source);
-                removedShadowSources.Clear();
-            }
-            // Camera.Render performs native frustum culling using these bounds.
-            // Surface and shadow are separate renderers: a visible projection
-            // survives even when its source is behind the camera. Avoid a second
-            // managed traversal of every renderer on the map each repaint.
             UpdateBiomeLighting(out daylight, out ambient, out horizon, out var skySunDirection);
             if (_visualLayer) UpdateWeatherPresentation(ref ambient, ref horizon, daylight, false);
             else UpdateWeatherRendering(ref ambient, ref horizon, daylight);
@@ -1399,6 +1412,7 @@ namespace Recovery.Rim3D
             }
             _neighborMapRendering?.Dispose();
             _ambientOcclusion?.Dispose();
+            _offscreenCameraRendering?.ClearChunkRenderers();
             _workMinigame.Dispose();
             DisposeAudioListener();
             ReleaseMouse();
@@ -1415,11 +1429,12 @@ namespace Recovery.Rim3D
             _mountainSurfaceMaterials = null;
             _mountainLods.Clear();
             _mountainOccluders.Clear();
-            ModHooks.Rim3DMeshChanged -= OnMapMeshChanged;
-            map.GetComponent<RoofStyles>().Changed -= MarkNeighbors;
-            ModHooks.Rim3DThingChanged -= OnThingChanged;
-            ModHooks.Rim3DPawnChanged -= OnPawnChanged;
-            movingShadows.Clear(); removedShadowSources.Clear(); projectedShadows.Clear();
+            ModHooks.RimVisionMeshChanged -= OnMapMeshChanged;
+            if (_subscribedRoofStyles != null) _subscribedRoofStyles.Changed -= MarkNeighbors;
+            _subscribedRoofStyles = null;
+            ModHooks.RimVisionThingChanged -= OnThingChanged;
+            ModHooks.RimVisionPawnChanged -= OnPawnChanged;
+            projectedShadows.Clear();
             Shader.SetGlobalTexture(ViewShaderIds.RoofMask, null);
             Shader.SetGlobalTexture(ViewShaderIds.GameLightMap, null);
             dirtyPawnAppearances.Clear(); pronePawns.Clear(); pawnAppearanceWork.Clear(); pawnViews.Clear();
@@ -1489,10 +1504,6 @@ namespace Recovery.Rim3D
 
             readonly HashSet<Thing> _chunkThings = new HashSet<Thing>();
 
-            readonly List<Renderer> _shadowRemovalRenderers = new List<Renderer>();
-
-            readonly HashSet<Renderer> _shadowRemovalSet = new HashSet<Renderer>();
-
             internal GameObject ChunkRoot(Vector2Int key)
             {
                 if (_view.chunkRoots.TryGetValue(key, out var obj)) return obj;
@@ -1504,45 +1515,15 @@ namespace Recovery.Rim3D
 
             internal void RemoveMovingShadows(Transform owner)
             {
-                try
+                int retained = 0;
+                for (int i = 0; i < _view.projectedShadows.Count; i++)
                 {
-                    owner.GetComponentsInChildren(true, _shadowRemovalRenderers);
-                    foreach (var renderer in _shadowRemovalRenderers) _shadowRemovalSet.Add(renderer);
-                    _view.removedShadowSources.Clear();
-                    foreach (var entry in _view.movingShadows)
-                        if (entry.Key == null || entry.Value == null || _shadowRemovalSet.Contains(entry.Key) ||
-                            _shadowRemovalSet.Contains(entry.Value)) _view.removedShadowSources.Add(entry.Key);
-                    foreach (var source in _view.removedShadowSources) _view.movingShadows.Remove(source);
-                    int retained = 0;
-                    for (int i = 0; i < _view.projectedShadows.Count; i++)
-                    {
-                        var shadow = _view.projectedShadows[i];
-                        if (shadow == null || _shadowRemovalSet.Contains(shadow)) continue;
-                        _view.projectedShadows[retained++] = shadow;
-                    }
-                    if (retained < _view.projectedShadows.Count)
-                        _view.projectedShadows.RemoveRange(retained, _view.projectedShadows.Count - retained);
+                    var shadow = _view.projectedShadows[i];
+                    if (shadow == null || shadow.transform.IsChildOf(owner)) continue;
+                    _view.projectedShadows[retained++] = shadow;
                 }
-                finally
-                {
-                    _view.removedShadowSources.Clear();
-                    _shadowRemovalSet.Clear();
-                    _shadowRemovalRenderers.Clear();
-                }
-            }
-
-            internal void UpdateProjectedShadowBounds(Renderer source, Renderer shadow)
-            {
-                if (source == null || shadow == null || !source.gameObject.activeInHierarchy) return;
-                var world = ProjectedShadowBounds(source.bounds);
-                var inverse = shadow.transform.worldToLocalMatrix;
-                var extent = world.extents;
-                // Transform an AABB conservatively, including rotated/scaled held cards.
-                var localExtent = new Vector3(
-                    Mathf.Abs(inverse.m00) * extent.x + Mathf.Abs(inverse.m01) * extent.y + Mathf.Abs(inverse.m02) * extent.z,
-                    Mathf.Abs(inverse.m10) * extent.x + Mathf.Abs(inverse.m11) * extent.y + Mathf.Abs(inverse.m12) * extent.z,
-                    Mathf.Abs(inverse.m20) * extent.x + Mathf.Abs(inverse.m21) * extent.y + Mathf.Abs(inverse.m22) * extent.z);
-                shadow.localBounds = new Bounds(inverse.MultiplyPoint3x4(world.center), localExtent * 2);
+                if (retained < _view.projectedShadows.Count)
+                    _view.projectedShadows.RemoveRange(retained, _view.projectedShadows.Count - retained);
             }
 
             internal Bounds ProjectedShadowBounds(Bounds bounds)
@@ -1577,7 +1558,7 @@ namespace Recovery.Rim3D
             {
                 _view.UpdateGeneratedBuildingSettings();
                 UpdateWaterSettings();
-                float treeScale = Rim3DSettings.Current.TreeScale;
+                float treeScale = RimVisionSettings.Current.TreeScale;
                 if (_lastTreeScale != treeScale)
                 {
                     _lastTreeScale = treeScale;
@@ -1621,7 +1602,11 @@ namespace Recovery.Rim3D
                 try
                 {
                     _view.chunkRoots.TryGetValue(key, out var oldRoot);
-                    if (oldRoot != null) _view.ReleaseMountainLods(oldRoot.transform);
+                    if (oldRoot != null)
+                    {
+                        _view._offscreenCameraRendering.RemoveChunk(oldRoot.transform);
+                        _view.ReleaseMountainLods(oldRoot.transform);
+                    }
                     _view._objectPresentation.InvalidateModelChunk(key);
                     if (oldRoot != null)
                     {
@@ -1680,7 +1665,7 @@ namespace Recovery.Rim3D
                     _view.geometryParent = _view.ChunkRoot(key).transform; _chunkReuseDestination = _view.geometryParent;
                     if (_view.batches.TryGetValue(key, out var chunk))
                     {
-                        foreach (var entry in chunk) _view.CreateMesh(entry.Key, entry.Value, "Map chunk " + key.x + "," + key.y);
+                        foreach (var entry in chunk) CreateMesh(entry.Key.Material, entry.Value, "Map chunk " + key.x + "," + key.y, entry.Key.Detail);
                         _view.batches.Remove(key);
                     }
                     _view._objectPresentation.FinishModelChunk(key);
@@ -1767,7 +1752,10 @@ namespace Recovery.Rim3D
                             Mathf.Clamp(graphic.drawSize.x * 1.5f, 2f, 5f), treeHeight, false);
                         return;
                     }
-                    if (!(thing is Building_Door) && _view.TryDrawOptionalModel(thing, graphic, center)) return;
+                    var windowSpan = thing.def.defName == "Wall" ?
+                        thing.TryGetComp<CompWallWindow>()?.Opening ?? CompWallWindow.Span.None : CompWallWindow.Span.None;
+                    if (!(thing is Building_Door) && windowSpan == CompWallWindow.Span.None &&
+                        _view.TryDrawOptionalModel(thing, graphic, center)) return;
                     if (thing.def.category == ThingCategory.Building)
                     {
                         if (thing is Building_Door door)
@@ -1776,7 +1764,8 @@ namespace Recovery.Rim3D
                             return;
                         }
                         var size = thing.RotatedSize;
-                        float height = thing.def.IsDoor ? 1.7f : thing.def.Fillage == FillCategory.Full || thing.def.mineable ? 2f : .65f;
+                        float height = thing.def.IsDoor ? 1.7f : thing.def.Fillage == FillCategory.Full || thing.def.mineable
+                            ? _view.SolidBuildingHeight(thing.def) : .65f;
                         if (graphic is Graphic_Linked linkedBuilding && (thing.def.Fillage == FillCategory.Full || thing.def.mineable))
                         {
                             var atlasSource = linkedBuilding.SubGraphic.MatSingleFor(thing);
@@ -1803,7 +1792,8 @@ namespace Recovery.Rim3D
                             {
                                 var wallGeometry = _view.Batch(surfaceMaterial, center);
                                 int wallStart = wallGeometry.Vertices.Count;
-                                _view.DrawWall(wallGeometry, center, height, faces, thing.Position);
+                                if (windowSpan == CompWallWindow.Span.None) _view.DrawWall(wallGeometry, center, height, faces, thing.Position);
+                                else DrawWindowWall(wallGeometry, center, height, faces, thing.Position, windowSpan);
                                 if (thing is Building wall) _view.DrawWallDamage(wall, wallGeometry, wallStart, center, height);
                                 return;
                             }
@@ -1826,9 +1816,10 @@ namespace Recovery.Rim3D
                         float growth = plant == null ? 1 : Mathf.Lerp(.35f, 1, plant.Growth);
                         var size = graphic.drawSize * growth;
                         bool tree = thing.def.plant.IsTree && !thing.def.plant.isStump;
+                        var detail = DetailFor(thing.def);
                         if (plant != null && !tree && thing.def.plant.maxMeshCount > 1)
                         {
-                            DrawPlantCluster(plant, graphic, center);
+                            DrawPlantCluster(plant, graphic, center, detail);
                             return;
                         }
                         bool grass = thing.def.defName.IndexOf("Grass", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -1839,7 +1830,7 @@ namespace Recovery.Rim3D
                             : Mathf.Clamp(size.y * (grass ? .16f : .4f), .08f, grass ? .32f : .85f) * plantScale;
                         if (tree)
                         {
-                            float treeScale = Rim3DSettings.Current.TreeScaleFor(thing.def);
+                            float treeScale = RimVisionSettings.Current.TreeScaleFor(thing.def);
                             width *= treeScale;
                             height *= treeScale;
                         }
@@ -1860,7 +1851,7 @@ namespace Recovery.Rim3D
                             width = height * graphic.drawSize.x / Mathf.Max(graphic.drawSize.y, .001f);
                         }
                         var material = _view.PlantMaterial(source);
-                        var geometry = _view.Batch(material, center);
+                        var geometry = Batch(material, center, detail);
                         geometry.Upright(center - Vector3.up * (height * _view.BottomPadding(material)), width, height, false);
                         geometry.SetPlantWind(geometry.Vertices.Count - 4, center, WorldGeometry.PlantFlexibility(thing.def));
                     }
@@ -1871,7 +1862,7 @@ namespace Recovery.Rim3D
                     }
             }
 
-            void DrawPlantCluster(Plant plant, Graphic graphic, Vector3 center)
+            void DrawPlantCluster(Plant plant, Graphic graphic, Vector3 center, ChunkDetail detail)
             {
                 var properties = plant.def.plant;
                 int count = Mathf.Max(1, Mathf.CeilToInt(plant.Growth * properties.maxMeshCount));
@@ -1894,7 +1885,7 @@ namespace Recovery.Rim3D
                             : graphic.MatAt(plant.Rotation, plant);
                         if (source == null || source.mainTexture == null || source.mainTexture == BaseContent.BadTex) continue;
                         var material = _view.PlantMaterial(source);
-                        var geometry = _view.Batch(material, center);
+                        var geometry = Batch(material, center, detail);
                         geometry.Upright(position - Vector3.up * (size.y * _view.BottomPadding(material)),
                             flip ? -size.x : size.x, size.y, false);
                         geometry.SetPlantWind(geometry.Vertices.Count - 4, position, WorldGeometry.PlantFlexibility(plant.def));
@@ -2004,7 +1995,7 @@ namespace Recovery.Rim3D
             {
                 if (_linkedBuildingMaterials.TryGetValue(source, out var result)) return result;
                 result = new Material(_view.ConvertMaterial(source, true)) { hideFlags = HideFlags.DontSave };
-                result.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Back);
+                result.SetFloat("_Cull", ModAssets.CullBack);
                 // Atlas selection is baked into each face's UVs exactly once.
                 result.mainTextureScale = Vector2.one;
                 result.mainTextureOffset = Vector2.zero;
@@ -2041,7 +2032,8 @@ namespace Recovery.Rim3D
                 if (building == null || building is Building_Door ||
                     (building.def.Fillage != FillCategory.Full && !building.def.mineable)) return false;
                 var graphic = building.Graphic;
-                return graphic is Graphic_Linked && _view.ThingModel(building, graphic) == null;
+                return graphic is Graphic_Linked && (_view.ThingModel(building, graphic) == null ||
+                    building.TryGetComp<CompWallWindow>()?.Opening is CompWallWindow.Span.EastWest or CompWallWindow.Span.NorthSouth);
             }
 
             readonly Dictionary<Material, Material> _itemMaterials = new Dictionary<Material, Material>();
@@ -2104,6 +2096,7 @@ namespace Recovery.Rim3D
                     distances[x, z] = value;
                 }
                 _view._mountainVertices = new Vector3[width + 1, depth + 1];
+                float baseHeight = Mathf.Max(2.7f, _view.SpatialCeilingHeight + .2f);
                 for (int z = 0; z <= depth; z++)
                 for (int x = 0; x <= width; x++)
                 {
@@ -2126,7 +2119,7 @@ namespace Recovery.Rim3D
                     float broad = Mathf.PerlinNoise(x * .043f + 17.3f, z * .043f + 39.7f);
                     float ridge = 1 - Mathf.Abs(2 * Mathf.PerlinNoise(x * .11f + 71.6f, z * .11f + 23.1f) - 1);
                     float detail = Mathf.PerlinNoise(x * .47f + 11.8f, z * .47f + 63.4f);
-                    float height = 2.7f + Mathf.Pow(inset, .78f) * (1.1f + broad * 1.6f) *
+                    float height = baseHeight + Mathf.Pow(inset, .78f) * (1.1f + broad * 1.6f) *
                         Mathf.Lerp(.65f, 1, thick / count) + ridge * Mathf.Min(inset * .45f, 3.5f) + detail * .35f;
                     Vector2 offset = count < 4 ? inward.normalized * .22f : new Vector2(
                         Mathf.PerlinNoise(x * .73f + 5.2f, z * .73f + 9.6f) - .5f,
@@ -2204,7 +2197,7 @@ namespace Recovery.Rim3D
                 material = new Material(source) { hideFlags = HideFlags.DontSave };
                 if (!resource)
                     material.mainTexture = ModAssets.LoadTexture("textures/terrain/surfaces/RoughStone") ?? source.mainTexture;
-                material.SetFloat("_Cull", (float)CullMode.Off);
+                material.SetFloat("_Cull", ModAssets.CullOff);
                 material.SetFloat("_WallBevel", 0);
                 if (!resource) material.SetVector("_SurfaceScale", new Vector4(.25f, .25f, 0, 0));
                 _view.materials.Add(material);
@@ -2217,7 +2210,7 @@ namespace Recovery.Rim3D
                 if (!_view._mountainExteriorMaterials.TryGetValue(material, out var exterior))
                 {
                     exterior = new Material(material) { hideFlags = HideFlags.DontSave };
-                    exterior.SetFloat("_Cull", (float)CullMode.Back);
+                    exterior.SetFloat("_Cull", ModAssets.CullBack);
                     _view.materials.Add(exterior);
                     _view._mountainExteriorMaterials.Add(material, exterior);
                 }
@@ -2257,17 +2250,17 @@ namespace Recovery.Rim3D
                     MountainFace(geometry, floorD, d, c, floorC);
             }
 
-            internal void ConfigureMountainLod(MeshFilter filter, MeshRenderer renderer, Material material)
+            internal Mesh ConfigureMountainLod(MeshFilter filter, MeshRenderer renderer, Material material)
             {
                 Material source = null;
                 foreach (var entry in _view._mountainExteriorMaterials)
                     if (entry.Value == material) { source = entry.Key; break; }
-                if (source == null) return;
+                if (source == null) return null;
                 var detailed = filter.sharedMesh;
                 var key = ChunkKey(detailed.bounds.center);
                 var lod = new MountainLod
                 {
-                    Filter = filter, Renderer = renderer, Detailed = detailed, Bounds = renderer.bounds,
+                    Filter = filter, Renderer = renderer, Detailed = detailed, Bounds = Geometry.TransformBounds(detailed.bounds, renderer.transform.localToWorldMatrix),
                     Medium = _view.BuildMountainLodMesh(key, source, 4, detailed),
                     Distant = _view.BuildMountainLodMesh(key, source, 8, detailed),
                     Extreme = _view.BuildMountainLodMesh(key, source, 16, detailed)
@@ -2284,7 +2277,43 @@ namespace Recovery.Rim3D
                 }
                 _view._mountainLods.Add(lod);
                 _view._nextMountainLodUpdate = 0;
+#if !UNITY_EDITOR
+                if (!_view._visualLayer && OffscreenCameraRendering.SupportsChunkSubmission && detailed.bounds.max.y >= 8)
+                {
+                    if (lod.Extreme != detailed) return lod.Extreme;
+                    lod.Horizon = BuildMountainHorizonMesh(detailed);
+                    return lod.Horizon;
+                }
+#endif
+                return null;
             }
+
+#if !UNITY_EDITOR
+            Mesh BuildMountainHorizonMesh(Mesh detailed)
+            {
+                if (detailed.GetIndexCount(0) <= 12) return null;
+                var bounds = detailed.bounds;
+                var min = bounds.min;
+                var max = bounds.max;
+                var peak = new Vector3(bounds.center.x, max.y, bounds.center.z);
+                var a = new Vector3(min.x, min.y, min.z);
+                var b = new Vector3(min.x, min.y, max.z);
+                var c = new Vector3(max.x, min.y, max.z);
+                var d = new Vector3(max.x, min.y, min.z);
+                var geometry = new Geometry();
+                MountainTriangle(geometry, a, b, peak);
+                MountainTriangle(geometry, b, c, peak);
+                MountainTriangle(geometry, c, d, peak);
+                MountainTriangle(geometry, d, a, peak);
+                var mesh = new Mesh { name = "RimVision mountain horizon", hideFlags = HideFlags.DontSave };
+                mesh.SetVertices(geometry.Vertices);
+                mesh.SetNormals(geometry.Normals);
+                mesh.SetTriangles(geometry.Indices, 0);
+                mesh.bounds = bounds;
+                _view.meshes.Add(mesh);
+                return mesh;
+            }
+#endif
 
             internal Mesh BuildMountainLodMesh(Vector2Int key, Material material, int step, Mesh detailed)
             {
@@ -2343,7 +2372,7 @@ namespace Recovery.Rim3D
             {
                 var position = _view.camera.transform.position;
                 bool firstPerson = _view.FirstPerson;
-                int simplification = Rim3DSettings.Current.MountainSimplification;
+                int simplification = RimVisionSettings.Current.MountainSimplification;
                 if (Time.unscaledTime < _view._nextMountainLodUpdate && firstPerson == _lastMountainFirstPerson &&
                     simplification == _lastMountainSimplification &&
                     (position - _lastMountainCameraPosition).sqrMagnitude < 4) return;
@@ -2379,6 +2408,7 @@ namespace Recovery.Rim3D
                     if (lod.Distant != lod.Detailed && lod.Distant != lod.Medium) _view.DestroyMountainLodMesh(lod.Distant);
                     if (lod.Extreme != lod.Detailed && lod.Extreme != lod.Medium && lod.Extreme != lod.Distant)
                         _view.DestroyMountainLodMesh(lod.Extreme);
+                    if (lod.Horizon != null) _view.DestroyMountainLodMesh(lod.Horizon);
                     _view._mountainLods.RemoveAt(i);
                 }
             }
@@ -2404,7 +2434,7 @@ namespace Recovery.Rim3D
                 for (int row = z; row <= top; row++)
                 for (int column = x; column <= right; column++)
                     height = Mathf.Min(height, _view._mountainVertices[column, row].y);
-                float bottom = groundSolid ? .05f : 2.1f;
+                float bottom = groundSolid ? .05f : _view.SpatialRoofHeight + .04f;
                 if (height <= bottom + .2f) { _view._mountainOccluders.Remove(key); return; }
                 var min = _view.root.transform.position + new Vector3(x + .3f, bottom, z + .3f);
                 var max = _view.root.transform.position + new Vector3(right - .3f, height - .1f, top - .3f);
@@ -2470,7 +2500,7 @@ namespace Recovery.Rim3D
                 if (layer == 2 && mountainCorner && !fixedCorner && _view._mountainVertices != null)
                     return _view._mountainVertices[x, z];
                 float noise = Mathf.PerlinNoise(x * .39f + 32.8f, z * .39f + 16.4f);
-                float height = layer == 0 ? 0 : layer == 1 ? .65f + noise * .7f : 2;
+                float height = layer == 0 ? 0 : layer == 1 ? Mathf.Min(.65f + noise * .7f, _view.SpatialCeilingHeight * .8f) : _view.SpatialCeilingHeight;
                 float amount = layer == 0 ? .04f : layer == 1 ? .13f + noise * .13f : .06f;
                 var offset = fixedCorner ? Vector2.zero : outward.normalized * amount;
                 return new Vector3(x + offset.x, height, z + offset.y);
@@ -2498,7 +2528,8 @@ namespace Recovery.Rim3D
                 if ((faces & 8) != 0) _view.NaturalRockFace(geometry, x + 1, z, x + 1, z + 1);
                 if (!roofed) MountainFace(geometry, _view.NaturalRockVertex(x, z, 2), _view.NaturalRockVertex(x, z + 1, 2),
                     _view.NaturalRockVertex(x + 1, z + 1, 2), _view.NaturalRockVertex(x + 1, z, 2));
-                geometry.SetOutlineBounds(start, new Bounds(new Vector3(x + .5f, 1, z + .5f), new Vector3(1, 2, 1)));
+                float height = _view.SpatialCeilingHeight;
+                geometry.SetOutlineBounds(start, new Bounds(new Vector3(x + .5f, height * .5f, z + .5f), new Vector3(1, height, 1)));
             }
 
             internal bool RoofVisible(IntVec3 cell, RoofDef roof)
@@ -2511,6 +2542,7 @@ namespace Recovery.Rim3D
             internal void BuildRoofs(Vector2Int? onlyChunk = null)
             {
                 var roofStyles = _view.map.GetComponent<RoofStyles>();
+                float ceiling = _view.SpatialCeilingHeight;
                 if (_view._mountainVertices == null) _view.BuildMountainVertices();
                 if (_view._mountainSurfaceMaterials == null) _view._mountainSurfaceMaterials = new Material[_view.map.Size.x, _view.map.Size.z];
                 if (_view.roofMask == null)
@@ -2558,8 +2590,8 @@ namespace Recovery.Rim3D
                         var b = _view.NaturalRockVertex(x, z + 1, 2);
                         var c = _view.NaturalRockVertex(x + 1, z + 1, 2);
                         var d = _view.NaturalRockVertex(x + 1, z, 2);
-                        if (a != new Vector3(x, 2f, z) || b != new Vector3(x, 2f, z + 1) ||
-                            c != new Vector3(x + 1, 2f, z + 1) || d != new Vector3(x + 1, 2f, z))
+                        if (a != new Vector3(x, ceiling, z) || b != new Vector3(x, ceiling, z + 1) ||
+                            c != new Vector3(x + 1, ceiling, z + 1) || d != new Vector3(x + 1, ceiling, z))
                         {
                             MountainFace(_view.Batch(material, new Vector3(x, 0, z)), a, d, c, b);
                             continue;
@@ -2587,6 +2619,7 @@ namespace Recovery.Rim3D
                 int startX = onlyChunk.HasValue ? onlyChunk.Value.x * ChunkSize : 0;
                 int limitZ = onlyChunk.HasValue ? Mathf.Min(startZ + ChunkSize, _view.map.Size.z) : _view.map.Size.z;
                 int limitX = onlyChunk.HasValue ? Mathf.Min(startX + ChunkSize, _view.map.Size.x) : _view.map.Size.x;
+                float ceiling = roofSlab ? _view.SpatialCeilingHeight : 0;
                 if (!roofSlab)
                 {
                     if (_view._spatialProvider != null)
@@ -2627,7 +2660,7 @@ namespace Recovery.Rim3D
                             if (!_roofUndersideMaterials.TryGetValue(material, out var underside))
                             {
                                 underside = new Material(material) { hideFlags = HideFlags.DontSave };
-                                underside.SetInt("_Cull", (int)CullMode.Back);
+                                underside.SetInt("_Cull", ModAssets.CullBack);
                                 _view.materials.Add(underside);
                                 _roofUndersideMaterials.Add(material, underside);
                             }
@@ -2636,16 +2669,14 @@ namespace Recovery.Rim3D
                         var geometry = _view.Batch(material, new Vector3(x, 0, z));
                         if (roofSlab)
                         {
-                            float ceiling = _view.SpatialRoofHeight - .12f;
                             if (_view._mountainRoofTypes[x, z] == 0 && roofTop)
-                                geometry.Box(new Vector3((x + right) * .5f, ceiling + .06f, (z + top) * .5f),
-                                    new Vector3(right - x, .12f, top - z), new Rect(0, 0, 1, 1));
-                            else
-                                geometry.Quad(new Vector3(x, ceiling, z), new Vector3(right, ceiling, z),
-                                    new Vector3(right, ceiling, top), new Vector3(x, ceiling, top), Vector3.down,
-                                    Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
+                                geometry.Box(new Vector3((x + right) * .5f, ceiling, (z + top) * .5f),
+                                    new Vector3(right - x, RoofThickness, top - z), new Rect(0, 0, 1, 1));
+                            geometry.Quad(new Vector3(x, ceiling, z), new Vector3(right, ceiling, z),
+                                new Vector3(right, ceiling, top), new Vector3(x, ceiling, top), Vector3.down,
+                                Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
                         }
-                        else if (material.HasProperty("_WaveHeight") && !Rim3DSettings.Current.SimpleWater)
+                        else if (IsWaterSurface(material))
                             BuildWaterSurface(geometry, x, z, right, top);
                         else geometry.Quad(
                             new Vector3(x, 0, z), new Vector3(x, 0, top),
@@ -2658,16 +2689,28 @@ namespace Recovery.Rim3D
                 }
             }
 
-            internal Geometry Batch(Material material, Vector3 position)
+            internal static ChunkDetail DetailFor(ThingDef def)
             {
-                var key = new Vector2Int(Mathf.FloorToInt(position.x / ChunkSize), Mathf.FloorToInt(position.z / ChunkSize));
+                if (!OffscreenCameraRendering.SupportsChunkSubmission) return ChunkDetail.None;
+                if (def.category == ThingCategory.Item) return ChunkDetail.GroundItem;
+                if (def.category == ThingCategory.Plant && !def.plant.IsTree && !def.plant.isStump &&
+                    (def.plant.sowTags == null || def.plant.sowTags.Count == 0) &&
+                    def.defName.IndexOf("Grass", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return ChunkDetail.Grass;
+                return ChunkDetail.None;
+            }
+
+            internal Geometry Batch(Material material, Vector3 position, ChunkDetail detail = ChunkDetail.None)
+            {
+                var key = ChunkKey(position);
                 if (!_view.batches.TryGetValue(key, out var chunk))
-                    _view.batches.Add(key, chunk = new Dictionary<Material, Geometry>());
-                if (!chunk.TryGetValue(material, out var geometry)) chunk.Add(material, geometry = new Geometry());
+                    _view.batches.Add(key, chunk = new Dictionary<(Material, ChunkDetail), Geometry>());
+                var batch = (material, detail);
+                if (!chunk.TryGetValue(batch, out var geometry)) chunk.Add(batch, geometry = new Geometry());
                 return geometry;
             }
 
-            internal GameObject CreateMesh(Material material, Geometry geometry, string name)
+            internal GameObject CreateMesh(Material material, Geometry geometry, string name, ChunkDetail detail = ChunkDetail.None)
             {
                 var reused = _view.TakeChunkMesh(material); var mesh = reused != null ? reused.GetComponent<MeshFilter>().sharedMesh : new Mesh { name = "RimVision " + name, indexFormat = IndexFormat.UInt32, hideFlags = HideFlags.DontSave }; mesh.Clear();
                 mesh.SetVertices(geometry.Vertices); mesh.SetNormals(geometry.Normals); mesh.SetUVs(0, geometry.Uvs); mesh.SetTriangles(geometry.Indices, 0);
@@ -2675,10 +2718,10 @@ namespace Recovery.Rim3D
                 mesh.SetUVs(1, geometry.CardCenters);
                 bool hasOutlineVolume = geometry.ApplyOutlineData(mesh);
                 mesh.RecalculateBounds();
-                if (material.HasProperty("_WaveHeight"))
+                if (IsWaterSurface(material))
                 {
                     var bounds = mesh.bounds;
-                    bounds.Expand(new Vector3(0, material.GetFloat("_WaveHeight") * 2, 0));
+                    bounds.size += new Vector3(0, WaterWaveHeight * 2, 0);
                     mesh.bounds = bounds;
                 }
                 if (material.GetFloat("_Billboard") > .5f)
@@ -2713,19 +2756,25 @@ namespace Recovery.Rim3D
                 renderer.receiveShadows = false;
                 bool chunkParent = _view.geometryParent != null &&
                     (_view.geometryParent == _chunkReuseDestination || _view.chunkRoots.ContainsValue(_view.geometryParent.gameObject));
-                if (reused != null) renderer.ResetLocalBounds();
-                _view.ConfigureMountainLod(filter, renderer, material);
-                if (hasOutlineVolume) _view.RegisterOutlineRenderer(renderer);
+                var distantMountain = _view.ConfigureMountainLod(filter, renderer, material);
+                if (hasOutlineVolume) _view._outlines.RegisterOutlineRenderer(renderer, detail);
                 else _view._outlines.UnregisterOutlineRenderer(renderer);
+                if (chunkParent) _view._offscreenCameraRendering.RegisterChunkRenderer(_view.geometryParent, renderer, filter, detail, distantMountain);
                 if (reused != null)
                 {
-                    foreach (var child in obj.GetComponentsInChildren<MeshRenderer>(true))
-                        if (child != renderer) _view.UpdateProjectedShadowBounds(renderer, child);
+                    if (chunkParent)
+                        foreach (Transform child in obj.transform)
+                        {
+                            var shadow = child.GetComponent<MeshRenderer>();
+                            var shadowFilter = child.GetComponent<MeshFilter>();
+                            if (shadow != null && shadowFilter != null && shadow.sharedMaterial?.shader == _view.groundShadowShader)
+                                _view._offscreenCameraRendering.RegisterChunkRenderer(_view.geometryParent, shadow, shadowFilter, detail);
+                        }
                     if (_view._constructionPlanMaterials.Contains(material) && chunkParent)
                         obj.SetActive(!_view._constructionPlansHidden);
                     return obj;
                 }
-                if (_view.groundShadowShader != null && _view.groundShadowShader.isSupported && material.GetFloat("_Ground") < .5f && material.GetFloat("_FlatItem") < .5f && material.GetFloat("_Roof") < .5f && !_wallDamageMaterials.ContainsValue(material))
+                if (_view.groundShadowShader != null && _view.groundShadowShader.isSupported && material.GetFloat("_Ground") < .5f && material.GetFloat("_FlatItem") < .5f && material.GetFloat("_Roof") < .5f && material != _windowGlassMaterial && !_wallDamageMaterials.ContainsValue(material))
                 {
                     if (!_view.groundShadowMaterials.TryGetValue(material, out var groundMaterial))
                     {
@@ -2734,7 +2783,7 @@ namespace Recovery.Rim3D
                         // CopyProperties also copies the source render queue. Shadows
                         // must run after all opaque/cutout receivers have written depth
                         // and cleared the ground stencil on walls and other objects.
-                        groundMaterial.renderQueue = (int)RenderQueue.Transparent;
+                        groundMaterial.renderQueue = WaterRenderQueue - 1;
                         groundMaterial.SetVector("_ProjectionDirection", _view.sunlight.transform.forward);
                         var direction = _view.sunlight.transform.forward;
                         groundMaterial.SetVector("_ShadowRight", new Vector3(direction.z, 0, -direction.x).normalized);
@@ -2744,18 +2793,16 @@ namespace Recovery.Rim3D
                     }
                     var footprint = new GameObject(name + " ground shadow") { layer = Layer, hideFlags = HideFlags.DontSave };
                     footprint.transform.SetParent(obj.transform, false);
-                    footprint.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var footprintFilter = footprint.AddComponent<MeshFilter>();
+                    footprintFilter.sharedMesh = mesh;
                     var footprintRenderer = footprint.AddComponent<MeshRenderer>();
                     footprintRenderer.sharedMaterial = groundMaterial;
                     footprintRenderer.shadowCastingMode = ShadowCastingMode.Off;
                     footprintRenderer.receiveShadows = false;
                     footprintRenderer.enabled = _view.shadowsEnabled;
                     _view.projectedShadows.Add(footprintRenderer);
-                    _view.UpdateProjectedShadowBounds(renderer, footprintRenderer);
-                    // Chunk geometry is stationary; pawn, held-item and door
-                    // transforms (and pawn meshes) can change before each render.
-                    if (!chunkParent)
-                        _view.movingShadows.Add(renderer, footprintRenderer);
+                    if (chunkParent)
+                        _view._offscreenCameraRendering.RegisterChunkRenderer(_view.geometryParent, footprintRenderer, footprintFilter, detail);
                 }
                 if (_view._constructionPlanMaterials.Contains(material) && chunkParent)
                     obj.SetActive(!_view._constructionPlansHidden);
@@ -2767,6 +2814,16 @@ namespace Recovery.Rim3D
 
     internal sealed class Geometry
     {
+        internal static Bounds TransformBounds(Bounds bounds, Matrix4x4 matrix)
+        {
+            var extent = bounds.extents;
+            var transformed = new Vector3(
+                Mathf.Abs(matrix.m00) * extent.x + Mathf.Abs(matrix.m01) * extent.y + Mathf.Abs(matrix.m02) * extent.z,
+                Mathf.Abs(matrix.m10) * extent.x + Mathf.Abs(matrix.m11) * extent.y + Mathf.Abs(matrix.m12) * extent.z,
+                Mathf.Abs(matrix.m20) * extent.x + Mathf.Abs(matrix.m21) * extent.y + Mathf.Abs(matrix.m22) * extent.z);
+            return new Bounds(matrix.MultiplyPoint3x4(bounds.center), transformed * 2);
+        }
+
         public readonly List<Vector3> Vertices = new List<Vector3>();
         public readonly List<Vector3> Normals = new List<Vector3>();
         public readonly List<Color> Colors = new List<Color>();
@@ -2807,7 +2864,7 @@ namespace Recovery.Rim3D
             while (_plantWind.Count < Vertices.Count) _plantWind.Add(Vector4.zero);
             mesh.SetUVs(3, _plantWind);
             var bounds = mesh.bounds;
-            bounds.Expand(new Vector3(_plantWindPadding * 2, 0, _plantWindPadding * 2));
+            bounds.size += new Vector3(_plantWindPadding * 2, 0, _plantWindPadding * 2);
             mesh.bounds = bounds;
         }
 

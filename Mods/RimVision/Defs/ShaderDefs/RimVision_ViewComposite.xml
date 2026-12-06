@@ -1,0 +1,11 @@
+<Defs>
+  <ShaderDef>
+    <defName>RimVision_ViewComposite</defName>
+    <shaderProgram>
+      <fragmentShaderFileName>RimVisionViewComposite.frag.glsl</fragmentShaderFileName>
+      <depthTest>false</depthTest>
+      <depthWrite>false</depthWrite>
+      <cullMode>None</cullMode>
+    </shaderProgram>
+  </ShaderDef>
+</Defs>

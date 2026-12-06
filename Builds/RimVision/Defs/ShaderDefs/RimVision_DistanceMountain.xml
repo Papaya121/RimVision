@@ -1,0 +1,13 @@
+<Defs>
+  <ShaderDef>
+    <defName>RimVision_DistanceMountain</defName>
+    <shaderProgram>
+      <vertexShaderFileName>RimVisionDistanceMountain.vert.glsl</vertexShaderFileName>
+      <fragmentShaderFileName>RimVisionDistanceMountain.frag.glsl</fragmentShaderFileName>
+      <depthTest>true</depthTest>
+      <depthWrite>true</depthWrite>
+      <cullMode>None</cullMode>
+      <renderQueue>1990</renderQueue>
+    </shaderProgram>
+  </ShaderDef>
+</Defs>

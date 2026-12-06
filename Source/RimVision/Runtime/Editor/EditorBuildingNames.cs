@@ -4,7 +4,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -23,7 +23,7 @@ namespace Recovery.Rim3D
 
         public void DrawEditorBuildingNames(Rect viewport)
         {
-            if (Rim3DPreview.Instance == null || !Rim3DPreview.Instance.ShowBuildingNames ||
+            if (RimVisionPreview.Instance == null || !RimVisionPreview.Instance.ShowBuildingNames ||
                 Event.current.type != EventType.Repaint) return;
             if (editorBuildingNameStyle == null)
                 editorBuildingNameStyle = new GUIStyle(GUI.skin.label)

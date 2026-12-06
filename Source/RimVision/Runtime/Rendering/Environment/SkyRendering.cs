@@ -4,7 +4,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -211,8 +211,8 @@ namespace Recovery.Rim3D
         {
             if (skyMaterial == null) return;
             if (_skyCloudNoise == null) InitializeSkyTextures(skyMaterial);
-            int ticks = Rim3DMultiplayer.Active && Rim3DMultiplayer.MapTicks != null
-                ? Rim3DMultiplayer.MapTicks(map) : Find.TickManager.TicksGame;
+            int ticks = RimVisionMultiplayer.Active && RimVisionMultiplayer.MapTicks != null
+                ? RimVisionMultiplayer.MapTicks(map) : Find.TickManager.TicksGame;
             bool space = IsSpaceMap(map);
             skyMaterial.SetFloat(_spaceId, space ? 1 : 0);
             if (space)
@@ -237,8 +237,38 @@ namespace Recovery.Rim3D
                 (float)(seconds * .00025 % 1), (float)(seconds * -.00035 % 1), (float)(seconds * .00045 % 1)));
         }
 
+        Camera _camera;
+        Material _material;
+        Mesh _skyCube;
+
+        internal void Attach(Camera camera, Material material)
+        {
+            _camera = camera;
+            _material = material;
+            _skyCube = new Mesh { name = "RimVision sky", hideFlags = HideFlags.DontSave };
+            _skyCube.vertices = new[] {
+                new Vector3(-1,-1,-1), new Vector3(1,-1,-1), new Vector3(1,1,-1), new Vector3(-1,1,-1),
+                new Vector3(-1,-1,1), new Vector3(1,-1,1), new Vector3(1,1,1), new Vector3(-1,1,1)
+            };
+            _skyCube.triangles = new[] {
+                0,1,2, 0,2,3, 4,6,5, 4,7,6, 0,4,5, 0,5,1,
+                3,2,6, 3,6,7, 0,3,7, 0,7,4, 1,5,6, 1,6,2
+            };
+            Camera.onPreRender += DrawSky;
+        }
+
+        void DrawSky(Camera camera)
+        {
+            if (camera != _camera || camera.clearFlags != CameraClearFlags.Skybox) return;
+            var matrix = Matrix4x4.TRS(camera.transform.position, Quaternion.identity, Vector3.one * (camera.farClipPlane * .5f));
+            if (_material.SetPass(0)) Graphics.DrawMeshNow(_skyCube, matrix);
+        }
+
         internal void Dispose()
         {
+            Camera.onPreRender -= DrawSky;
+            if (_skyCube != null) UnityEngine.Object.Destroy(_skyCube);
+            _skyCube = null;
             if (_skyCloudNoise != null) UnityEngine.Object.Destroy(_skyCloudNoise);
             _skyCloudNoise = null;
             _orbitalClouds = null;

@@ -5,7 +5,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -283,7 +283,7 @@ namespace Recovery.Rim3D
 
             internal void OpenStorageInventory(Thing target)
             {
-                if (Rim3DMultiplayer.Simulating || !_view._carryActions.CanOpenStorage(target)) return;
+                if (RimVisionMultiplayer.Simulating || !_view._carryActions.CanOpenStorage(target)) return;
                 _view.ResetCarryInput();
                 _view.constructionMenu = _view.actionMenu = _view.statusMenu = false;
                 _view.ReleaseMouse();
@@ -393,10 +393,10 @@ namespace Recovery.Rim3D
                 var rect = CellRect.FromLimits(start, end);
                 if (rect.Width > 64 || rect.Height > 64) { _view.SayAction("Rim3D_ZoneTooLarge".Translate()); return; }
                 if (kind != "Stockpile" && kind != "Dumping" && kind != "Growing" && kind != "HomeAdd" && kind != "HomeRemove" && kind != "Erase") return;
-                if (Rim3DMultiplayer.LocalInput)
+                if (RimVisionMultiplayer.LocalInput)
                 {
-                    Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand
-                    { Action = Rim3DAction.Zone, Kind = kind, Cell = start, Origin = end.ToVector3(), Count = remove ? 1 : 0 });
+                    RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand
+                    { Action = RimVisionAction.Zone, Kind = kind, Cell = start, Origin = end.ToVector3(), Count = remove ? 1 : 0 });
                     return;
                 }
                 Zone target = _view.map.zoneManager.ZoneAt(start);
@@ -451,8 +451,8 @@ namespace Recovery.Rim3D
                 _view.SayAction(changed == 0 ? "Rim3D_ZoneNoCells".Translate().ToString() : "Rim3D_ZoneChanged".Translate(changed).ToString());
                 if (created && target is Zone_Growing growingZone)
                 {
-                    if (Rim3DMultiplayer.Simulating)
-                        Rim3DMultiplayer.GrowingZoneCreated?.Invoke(_view.ControlledPawn, growingZone);
+                    if (RimVisionMultiplayer.Simulating)
+                        RimVisionMultiplayer.GrowingZoneCreated?.Invoke(_view.ControlledPawn, growingZone);
                     else NotifyGrowingZoneCreated(growingZone);
                 }
             }
@@ -513,7 +513,7 @@ namespace Recovery.Rim3D
 
             internal void UpdateZoneVisibility()
             {
-                if (_createdGrowingZone != null && !Rim3DMultiplayer.Simulating)
+                if (_createdGrowingZone != null && !RimVisionMultiplayer.Simulating)
                 {
                     var zone = _createdGrowingZone;
                     _createdGrowingZone = null;
@@ -523,7 +523,7 @@ namespace Recovery.Rim3D
                 if (!ShowZoneFills)
                     foreach (var fill in _zoneFills.Values)
                         if (fill.Root != null) fill.Root.SetActive(false);
-                if (!Rim3DSettings.Current.ZoneOutlines && !ShowZoneFills)
+                if (!RimVisionSettings.Current.ZoneOutlines && !ShowZoneFills)
                 {
                     if (_zoneOverlay != null && _zoneOverlay.activeSelf) _zoneOverlay.SetActive(false);
                     _view.nextZoneOverlay = 0;
@@ -544,7 +544,7 @@ namespace Recovery.Rim3D
                 unchecked
                 {
                     signature = signature * 397 ^ ShowZoneFills.GetHashCode();
-                    signature = signature * 397 ^ Rim3DSettings.Current.ZoneOutlines.GetHashCode();
+                    signature = signature * 397 ^ RimVisionSettings.Current.ZoneOutlines.GetHashCode();
                     signature = signature * 397 ^ center.GetHashCode();
                     for (int z = Mathf.Max(0, center.z - 40); z <= Mathf.Min(_view.map.Size.z - 1, center.z + 40); z++)
                         for (int x = Mathf.Max(0, center.x - 40); x <= Mathf.Min(_view.map.Size.x - 1, center.x + 40); x++)
@@ -560,7 +560,7 @@ namespace Recovery.Rim3D
                 }
                 if (_zoneOverlay != null && signature == _zoneOverlaySignature)
                 {
-                    _zoneOverlay.SetActive(Rim3DSettings.Current.ZoneOutlines);
+                    _zoneOverlay.SetActive(RimVisionSettings.Current.ZoneOutlines);
                     if (ShowZoneFills)
                         foreach (var fill in _zoneFills.Values)
                             if (fill.Root != null) fill.Root.SetActive(fill.Geometry.Vertices.Count > 0);
@@ -589,7 +589,7 @@ namespace Recovery.Rim3D
                                 _zoneFills.Add(color, fill = new ZoneFill());
                             AddZoneStrip(fill.Geometry, x, x + 1, z, z + 1, .043f);
                         }
-                        if (!Rim3DSettings.Current.ZoneOutlines) continue;
+                        if (!RimVisionSettings.Current.ZoneOutlines) continue;
                         bool south = _view.ZoneBoundary(cell + IntVec3.South, zone, home);
                         bool north = _view.ZoneBoundary(cell + IntVec3.North, zone, home);
                         bool west = _view.ZoneBoundary(cell + IntVec3.West, zone, home);
@@ -609,10 +609,10 @@ namespace Recovery.Rim3D
                 if (_zoneOverlayMaterial == null)
                 {
                     _zoneOverlayMaterial = _view.PlanMaterial(new Color(.3f, .7f, 1));
-                    _zoneOverlayMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                    _zoneOverlayMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    _zoneOverlayMaterial.SetFloat("_SrcBlend", ModAssets.BlendSrcAlpha);
+                    _zoneOverlayMaterial.SetFloat("_DstBlend", ModAssets.BlendOneMinusSrcAlpha);
                     _zoneOverlayMaterial.SetFloat("_ZWrite", 0);
-                    _zoneOverlayMaterial.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Back);
+                    _zoneOverlayMaterial.SetFloat("_Cull", ModAssets.CullBack);
                     _zoneOverlayMaterial.SetOverrideTag("RenderType", "Transparent");
                     _zoneOverlayMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
                 }
@@ -621,7 +621,7 @@ namespace Recovery.Rim3D
                 _zoneOverlayMaterial.color = passive ? new Color(.28f, .40f, .46f) : new Color(.3f, .7f, 1);
                 _zoneOverlayMaterial.SetFloat("_SurfaceOpacity", passive ? .3f : .65f);
                 _view.ReplaceZoneMesh(ref _zoneOverlay, _zoneOverlayMaterial, geometry, "FPV zone boundaries");
-                _zoneOverlay.SetActive(Rim3DSettings.Current.ZoneOutlines);
+                _zoneOverlay.SetActive(RimVisionSettings.Current.ZoneOutlines);
                 foreach (var entry in _zoneFills)
                 {
                     var fill = entry.Value;
@@ -629,8 +629,8 @@ namespace Recovery.Rim3D
                     if (fill.Material == null)
                     {
                         fill.Material = _view.PlanMaterial(entry.Key);
-                        fill.Material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                        fill.Material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                        fill.Material.SetFloat("_SrcBlend", ModAssets.BlendSrcAlpha);
+                        fill.Material.SetFloat("_DstBlend", ModAssets.BlendOneMinusSrcAlpha);
                         fill.Material.SetFloat("_ZWrite", 0);
                         fill.Material.SetFloat("_SurfaceOpacity", .25f);
                         fill.Material.SetOverrideTag("RenderType", "Transparent");

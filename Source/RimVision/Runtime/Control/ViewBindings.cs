@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     internal enum ViewAction
     {
@@ -85,18 +85,18 @@ namespace Recovery.Rim3D
             action == ViewAction.Cursor ? KeyCode.RightAlt : KeyCode.None;
 
         internal static bool Matches(ViewAction action, KeyCode key) => key != KeyCode.None && !Blocked(action) && ActiveView?.ConsumedApiKey(key) != true &&
-            (Rim3DSettings.Current.Binding(action, false) == key || Rim3DSettings.Current.Binding(action, true) == key);
+            (RimVisionSettings.Current.Binding(action, false) == key || RimVisionSettings.Current.Binding(action, true) == key);
 
         internal static bool Held(ViewAction action) => !Blocked(action) &&
-            (HeldKey(Rim3DSettings.Current.Binding(action, false)) || HeldKey(Rim3DSettings.Current.Binding(action, true)));
+            (HeldKey(RimVisionSettings.Current.Binding(action, false)) || HeldKey(RimVisionSettings.Current.Binding(action, true)));
 
         internal static bool Pressed(ViewAction action) => !Blocked(action) &&
-            (DownKey(Rim3DSettings.Current.Binding(action, false)) || DownKey(Rim3DSettings.Current.Binding(action, true)));
+            (DownKey(RimVisionSettings.Current.Binding(action, false)) || DownKey(RimVisionSettings.Current.Binding(action, true)));
 
         internal static bool Released(ViewAction action) => !Held(action) &&
-            (UpKey(Rim3DSettings.Current.Binding(action, false)) || UpKey(Rim3DSettings.Current.Binding(action, true)));
+            (UpKey(RimVisionSettings.Current.Binding(action, false)) || UpKey(RimVisionSettings.Current.Binding(action, true)));
 
-        static MapView ActiveView => Rim3DPreview.Instance?.ActiveWindow?.View;
+        static MapView ActiveView => RimVisionPreview.Instance?.ActiveWindow?.View;
         static bool Blocked(ViewAction action)
         {
             var channel = action <= ViewAction.Sneak || action == ViewAction.Ascend || action == ViewAction.Descend ? API.RimVisionInputChannels.Movement :
@@ -116,8 +116,8 @@ namespace Recovery.Rim3D
 
         internal static string Label(ViewAction action)
         {
-            var first = Rim3DSettings.Current.Binding(action, false);
-            var second = Rim3DSettings.Current.Binding(action, true);
+            var first = RimVisionSettings.Current.Binding(action, false);
+            var second = RimVisionSettings.Current.Binding(action, true);
             if (first == KeyCode.None) return KeyLabel(second);
             return second == KeyCode.None || second == first ? KeyLabel(first) : KeyLabel(first) + "/" + KeyLabel(second);
         }
@@ -136,7 +136,7 @@ namespace Recovery.Rim3D
         }
     }
 
-    public sealed partial class Rim3DSettings
+    public sealed partial class RimVisionSettings
     {
         internal int BindingsVersion { get; private set; }
         Dictionary<string, KeyCode> _extensionPrimary = new Dictionary<string, KeyCode>();
@@ -239,13 +239,13 @@ namespace Recovery.Rim3D
 
         internal sealed class BindingWindow : Window
         {
-            readonly Rim3DSettings _settings;
+            readonly RimVisionSettings _settings;
             readonly ViewAction _action;
             readonly bool _secondary;
             readonly string _extensionId, _label;
             public override Vector2 InitialSize => new Vector2(480, 220);
 
-            internal BindingWindow(Rim3DSettings settings, ViewAction action, bool secondary)
+            internal BindingWindow(RimVisionSettings settings, ViewAction action, bool secondary)
             {
                 _settings = settings;
                 _action = action;
@@ -256,7 +256,7 @@ namespace Recovery.Rim3D
                 doCloseX = true;
             }
 
-            internal BindingWindow(Rim3DSettings settings, string id, string label, bool secondary) : this(settings, default(ViewAction), secondary)
+            internal BindingWindow(RimVisionSettings settings, string id, string label, bool secondary) : this(settings, default(ViewAction), secondary)
             { _extensionId = id; _label = label; }
 
             public override void DoWindowContents(Rect rect)

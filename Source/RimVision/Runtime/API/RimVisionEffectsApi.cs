@@ -4,7 +4,7 @@ using UnityEngine;
 using Verse;
 using Verse.Sound;
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     public readonly struct RimVisionEffectContext
     {
@@ -55,7 +55,7 @@ namespace Recovery.Rim3D.API
         {
             if (_root == null) return;
             var map = _pawn != null ? RimVisionControl.MapFor(_pawn) : _map;
-            bool paused = map == null || (Rim3DMultiplayer.Active ? (Rim3DMultiplayer.MinigameTickRate?.Invoke(map) ?? 0) <= 0 : Find.TickManager.Paused);
+            bool paused = map == null || (RimVisionMultiplayer.Active ? (RimVisionMultiplayer.MinigameTickRate?.Invoke(map) ?? 0) <= 0 : Find.TickManager.Paused);
             float now = Time.unscaledTime;
             if (!_pause || !paused) _elapsed += Mathf.Max(0, now - _lastTime);
             _lastTime = now;
@@ -111,7 +111,7 @@ namespace Recovery.Rim3D.API
         {
             ValidateEffect(pose, duration);
             var root = CreateLayerObject(map, "RimVision API effect");
-            root.transform.localPosition = pose.Position; root.transform.localRotation = pose.Rotation.normalized;
+            root.transform.localPosition = pose.Position; root.transform.localRotation = pose.NormalizedRotation;
             var effect = new RimVisionEffect(root, map, pose.Position, false, duration, pauseWithGame, update, item => _layerObjects.Remove(item), _spatial.SurfaceMaterial);
             _effects.Add(effect); return effect;
         }

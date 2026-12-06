@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using Recovery.Rim3D.API;
+using RimVision.API;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     internal sealed class SpatialMapRendering : IDisposable
     {
@@ -178,6 +178,17 @@ namespace Recovery.Rim3D
         internal float? Offset(Map map) => map == _active.SpatialMap ? 0f : Find(map) is Layer layer && layer.Scene.IsBuilt ? layer.Offset : (float?)null;
         internal Transform Root(Map map) => map == _active.SpatialMap ? _active.VisualLayerRoot :
             Find(map) is Layer layer && layer.Scene.IsBuilt ? layer.Scene.VisualLayerRoot : null;
+
+        internal bool HasBuiltLayers
+        {
+            get
+            {
+                if (_disposed) return false;
+                foreach (var layer in _layers)
+                    if (layer.Scene.IsBuilt) return true;
+                return false;
+            }
+        }
 
         internal void Render(Camera camera, RenderTexture target)
         {

@@ -10,6 +10,7 @@ Shader "Recovery/Rim3D/FirstPersonWeapon"
         _Flash ("Muzzle flash", Float) = 0
         _UseMask ("Use recolor mask", Float) = 0
         _Cull ("Cull", Float) = 0
+        [HideInInspector] _Rim3DFirstPersonLight ("Local light", Float) = 1
     }
     SubShader
     {
@@ -27,6 +28,7 @@ Shader "Recovery/Rim3D/FirstPersonWeapon"
             sampler2D _MainTex, _MaskTex;
             float4 _MainTex_ST, _MainTex_TexelSize, _Color, _ColorTwo;
             float _UseMask, _Flash, _HandShading;
+            float _Rim3DFirstPersonLight;
             float4x4 _Rim3DFirstPersonProjection;
             struct Input { float4 vertex : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; };
             struct Output { float4 vertex : SV_POSITION; float2 uv : TEXCOORD0; float3 normal : TEXCOORD1; };
@@ -62,7 +64,7 @@ Shader "Recovery/Rim3D/FirstPersonWeapon"
                 }
                 if (_HandShading > .5)
                     tint *= .55 + .45 * saturate(dot(normalize(i.normal), normalize(float3(-.4, .7, -.6))));
-                return fixed4(sprite.rgb * tint, 1);
+                return fixed4(sprite.rgb * tint * _Rim3DFirstPersonLight, 1);
             }
             ENDCG
         }

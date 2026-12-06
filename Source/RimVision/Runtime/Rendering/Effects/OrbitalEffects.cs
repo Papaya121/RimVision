@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -94,7 +94,7 @@ namespace Recovery.Rim3D
                             if (_orbitalImpactMaterial != null)
                             {
                                 _orbitalImpactMaterial.SetFloat("_BlastMode", 2);
-                                _orbitalImpactMaterial.SetFloat("_DstBlend", (float)BlendMode.One);
+                                _orbitalImpactMaterial.SetFloat("_DstBlend", ModAssets.BlendOne);
                             }
                         }
                         visual.Impact = EffectCard("RimVision orbital beam impact", _orbitalImpactMaterial);

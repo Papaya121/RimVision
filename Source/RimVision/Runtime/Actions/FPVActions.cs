@@ -7,7 +7,7 @@ using Verse;
 using Verse.AI;
 using Verse.Sound;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
@@ -96,7 +96,7 @@ namespace Recovery.Rim3D
                     bool skilled = false;
                     foreach (var pawn in table.Map.mapPawns.FreeColonists)
                         if (recipe.PawnSatisfiesSkillRequirements(pawn)) { skilled = true; break; }
-                    if (!skilled && !Rim3DMultiplayer.Active) Bill.CreateNoPawnsWithSkillDialog(recipe);
+                    if (!skilled && !RimVisionMultiplayer.Active) Bill.CreateNoPawnsWithSkillDialog(recipe);
                 }));
             }
         }
@@ -140,7 +140,7 @@ namespace Recovery.Rim3D
 
         bool constructionMenu;
         bool actionMenu;
-        enum ContextAction { Interact, Bills, Cut, Harvest, Mine, Repair, Deconstruct, Equip, Build, CancelPlan, Ingest, TakeCount, Store, Drop, Melee, RoofFlat, RoofProcedural, Native, Arrest, Tend, SelfTend, ClaimBuilding, SmoothWall, Reinstall, RemoveRoof, StorageSettings, Extension }
+        enum ContextAction { Interact, Bills, Cut, Harvest, Mine, Repair, Deconstruct, Equip, Build, CancelPlan, Ingest, TakeCount, Store, Drop, Melee, RoofFlat, RoofProcedural, Native, Arrest, Tend, SelfTend, ClaimBuilding, SmoothWall, Reinstall, RemoveRoof, StorageSettings, Extension, MakeWallWindow }
         struct ContextEntry
         {
             public ContextAction Action;
@@ -228,9 +228,9 @@ namespace Recovery.Rim3D
             if (MortarAiming)
             {
                 if (ExternalInputBlocked) return;
-                if (Rim3DMultiplayer.Active && current.type == EventType.KeyDown &&
+                if (RimVisionMultiplayer.Active && current.type == EventType.KeyDown &&
                     ViewBindings.Matches(ViewAction.Pause, current.keyCode))
-                    Rim3DMultiplayer.TogglePause?.Invoke();
+                    RimVisionMultiplayer.TogglePause?.Invoke();
                 if (current.isKey || current.type == EventType.ScrollWheel) current.Use();
                 return;
             }
@@ -242,16 +242,16 @@ namespace Recovery.Rim3D
             {
                 // Dialogs and view navigation stay available; only pawn input is blocked.
                 if (ExternalInputBlocked || TextInputFocused) return;
-                if (Rim3DMultiplayer.Active && current.type == EventType.KeyDown && ViewBindings.Matches(ViewAction.Pause, current.keyCode) && !ExternalInputBlocked)
-                    Rim3DMultiplayer.TogglePause?.Invoke();
+                if (RimVisionMultiplayer.Active && current.type == EventType.KeyDown && ViewBindings.Matches(ViewAction.Pause, current.keyCode) && !ExternalInputBlocked)
+                    RimVisionMultiplayer.TogglePause?.Invoke();
                 if (current.isKey && current.keyCode != KeyCode.Escape && !ViewBindings.Matches(ViewAction.NextPawn, current.keyCode) &&
                     !ViewBindings.Matches(ViewAction.Perspective, current.keyCode) && !ViewBindings.Matches(ViewAction.Toggle3D, current.keyCode) ||
                     current.isMouse || current.type == EventType.ScrollWheel) current.Use();
                 return;
             }
-            if (Rim3DMultiplayer.Active && FirstPerson && current.type == EventType.KeyDown &&
+            if (RimVisionMultiplayer.Active && FirstPerson && current.type == EventType.KeyDown &&
                 ViewBindings.Matches(ViewAction.Pause, current.keyCode) && !TextInputFocused && !ExternalInputBlocked)
-                Rim3DMultiplayer.TogglePause?.Invoke();
+                RimVisionMultiplayer.TogglePause?.Invoke();
             if (FallPresentationActive)
             {
                 if (current.isKey || current.isMouse || current.type == EventType.ScrollWheel) current.Use();
@@ -334,7 +334,7 @@ namespace Recovery.Rim3D
                 _workActions.UpdateSowingInput();
             if (controller.InputBlocked)
             {
-                if (!Rim3DMultiplayer.Active && !ExternalInputBlocked && ViewBindings.Pressed(ViewAction.Pause))
+                if (!RimVisionMultiplayer.Active && !ExternalInputBlocked && ViewBindings.Pressed(ViewAction.Pause))
                     PausedByPlayer = !PausedByPlayer;
                 ResetRoofRemovalInput();
                 ResetCarryInput();
@@ -378,7 +378,7 @@ namespace Recovery.Rim3D
             { CloseFPVMenu(); ResetCarryInput(); return; }
             if (constructionMenu || actionMenu || statusMenu || !mouseCaptured || Time.frameCount == mouseCaptureFrame)
             { ResetCarryInput(); return; }
-            if (!Rim3DMultiplayer.Active && ViewBindings.Pressed(ViewAction.Pause)) PausedByPlayer = !PausedByPlayer;
+            if (!RimVisionMultiplayer.Active && ViewBindings.Pressed(ViewAction.Pause)) PausedByPlayer = !PausedByPlayer;
             if (buildTool == null && ViewBindings.Pressed(ViewAction.NextTarget))
             {
                 ResetCarryInput();
@@ -430,9 +430,9 @@ namespace Recovery.Rim3D
                     heldWeapon.TryGetComp<CompEquippable>() != null)
                 { ResetCarryInput(); SwapHandsAndEquipment(); }
                 controller.SetCombat(!wasDrafted);
-                if (!Rim3DMultiplayer.LocalInput && ControlledPawn.Drafted != wasDrafted)
+                if (!RimVisionMultiplayer.LocalInput && ControlledPawn.Drafted != wasDrafted)
                     (ControlledPawn.Drafted ? SoundDefOf.DraftOn : SoundDefOf.DraftOff).PlayOneShotOnCamera();
-                if (controller.Status.Length > 0 || !Rim3DMultiplayer.LocalInput && !ControlledPawn.Drafted)
+                if (controller.Status.Length > 0 || !RimVisionMultiplayer.LocalInput && !ControlledPawn.Drafted)
                     SayAction(controller.Status.Length > 0 ? controller.Status :
                         "Rim3D_PeacefulMode".Translate().ToString());
             }
@@ -708,14 +708,14 @@ namespace Recovery.Rim3D
 
             internal void SayAction(string text)
             {
-                if (_view.simulationOnly) { Rim3DMultiplayer.Notice?.Invoke(_view.ControlledPawn, text, false); return; }
+                if (_view.simulationOnly) { RimVisionMultiplayer.Notice?.Invoke(_view.ControlledPawn, text, false); return; }
                 _view.actionMessage = text;
                 _messageUntil = Time.unscaledTime + 5;
             }
 
             internal void SayFloatingItem(string text)
             {
-                if (_view.simulationOnly) { Rim3DMultiplayer.Notice?.Invoke(_view.ControlledPawn, text, true); return; }
+                if (_view.simulationOnly) { RimVisionMultiplayer.Notice?.Invoke(_view.ControlledPawn, text, true); return; }
                 if (text.NullOrEmpty()) return;
                 float now = Time.unscaledTime;
                 if (_view.floatingItemNotices.Count > 0 && _view.floatingItemNotices[_view.floatingItemNotices.Count - 1].Text == text &&
@@ -754,7 +754,7 @@ namespace Recovery.Rim3D
                     (_view.constructionMenu ? 8 : 0) | (_view.actionMenu ? 16 : 0) | (_view.statusMenu ? 32 : 0) |
                     (_view.mouseCaptured ? 64 : 0) | (alt ? 128 : 0) | (_view.zoneTool != null ? 256 : 0);
                 bool languageChanged = _bottomControlsLanguage != LanguageDatabase.activeLanguage;
-                bool bindingsChanged = _bottomControlsBindingsVersion != Rim3DSettings.Current.BindingsVersion;
+                bool bindingsChanged = _bottomControlsBindingsVersion != RimVisionSettings.Current.BindingsVersion;
                 bool refresh = bindingsChanged || languageChanged || state != _bottomControlsState || Time.unscaledTime >= _nextControlHintsUpdate;
                 if (refresh)
                 {
@@ -912,18 +912,18 @@ namespace Recovery.Rim3D
                                 }
                             }
                         }
-                        if (!Rim3DMultiplayer.PawnLocked || !_view.FirstPerson)
+                        if (!RimVisionMultiplayer.PawnLocked || !_view.FirstPerson)
                             _view.AddControlHint(_view.FirstPerson ? "Rim3D_HintOverview".TranslateBindings().ToString() : "Rim3D_HintFirstPerson".TranslateBindings().ToString());
-                        if (!Rim3DMultiplayer.PawnLocked)
+                        if (!RimVisionMultiplayer.PawnLocked)
                             _view.AddControlHint("Rim3D_HintNextColonist".TranslateBindings().ToString());
                         _view.AddControlHint("Rim3D_HintTogglePlans".TranslateBindings().ToString());
-                        if (!Rim3DMultiplayer.PawnLocked)
+                        if (!RimVisionMultiplayer.PawnLocked)
                             _view.AddControlHint(_view.constructionMenu || _view.actionMenu || _view.statusMenu || _view.buildTool != null ?
                                 "Rim3D_HintReturn2D".TranslateBindings().ToString() : "Rim3D_HintReturn2DEscape".TranslateBindings().ToString());
                     }
                     _bottomControlsText = _controlHints.ToString();
                 }
-                _bottomControlsBindingsVersion = Rim3DSettings.Current.BindingsVersion;
+                _bottomControlsBindingsVersion = RimVisionSettings.Current.BindingsVersion;
                 _bottomControlsLanguage = LanguageDatabase.activeLanguage;
                 return 0;
             }
@@ -1047,7 +1047,7 @@ namespace Recovery.Rim3D
                 public override void WindowUpdate()
                 {
                     base.WindowUpdate();
-                    if (Rim3DPreview.Instance?.ActiveWindow?.View != _owner) Close(false);
+                    if (RimVisionPreview.Instance?.ActiveWindow?.View != _owner) Close(false);
                 }
 
                 public override void DoWindowContents(Rect rect)
@@ -1526,7 +1526,7 @@ namespace Recovery.Rim3D
                         // UI previews must not create jobs or alter ingredient-search
                         // caches on only one MP client. Validate the real bill job
                         // when the synchronized work command executes.
-                        if (kind != "Bill" || Rim3DMultiplayer.LocalInput) return true;
+                        if (kind != "Bill" || RimVisionMultiplayer.LocalInput) return true;
                         // Ingredient searches happen only on opening/choosing an action.
                         var job = _view.ManualWorkJob(_view.contextTarget, kind);
                         if (job == null) return false;
@@ -1553,6 +1553,7 @@ namespace Recovery.Rim3D
                 switch (action)
                 {
                     case ContextAction.Reinstall: return CanReinstallFPV(target, _view.map);
+                    case ContextAction.MakeWallWindow: return target.TryGetComp<CompWallWindow>()?.CanCreate(pawn.Faction) == true;
                     case ContextAction.Bills: return target is Building_WorkTable && target.Faction == Faction.OfPlayer;
                     case ContextAction.StorageSettings: return target.Faction == Faction.OfPlayer && CarryActions.StorageSlots(target) != null;
                     case ContextAction.ClaimBuilding: return _view.CanClaimFPVBuilding(target);
@@ -1635,6 +1636,7 @@ namespace Recovery.Rim3D
                     if (!_view.controller.IsResting && target != null)
                     {
                         _view.AddContextAction(ContextAction.Reinstall, "Rim3D_MoveFurniture".Translate().ToString());
+                        _view.AddContextAction(ContextAction.MakeWallWindow, "Rim3D_MakeWallWindow".Translate().ToString());
                         _view.AddContextAction(ContextAction.ClaimBuilding, "Rim3D_ClaimBuilding".Translate().ToString());
                         _view.AddContextAction(ContextAction.StorageSettings, "Rim3D_ZoneSettings".Translate(target.LabelCap).ToString());
                         if (target.def.IsSmoothable) _view.AddContextAction(ContextAction.SmoothWall, "Rim3D_SmoothWall".Translate().ToString());
@@ -1816,9 +1818,10 @@ namespace Recovery.Rim3D
                 IntVec3 roofCell = IntVec3.Invalid;
                 // Intersect the rendered ceiling, even when this tile has no roof yet.
                 // Objects closer to the camera still take precedence.
-                if (!precise && _view.buildTool == null && ray.direction.y > .01f && ray.origin.y < 2f)
+                float ceiling = _view.SpatialCeilingHeight;
+                if (!precise && _view.buildTool == null && ray.direction.y > .01f && ray.origin.y < ceiling)
                 {
-                    roofDistance = (2f - ray.origin.y) / ray.direction.y;
+                    roofDistance = (ceiling - ray.origin.y) / ray.direction.y;
                     if (roofDistance <= limit)
                     {
                         var point = ray.GetPoint(roofDistance);
@@ -1855,6 +1858,7 @@ namespace Recovery.Rim3D
                     }
                 }
                 float closest = limit;
+                bool pickOpenDoors = !precise && _view.buildTool == null;
                 foreach (var thing in _view.aimCandidates)
                 {
                     if (!thing.Spawned || thing == _view.ControlledPawn ||
@@ -1870,7 +1874,7 @@ namespace Recovery.Rim3D
                         { closest = pawnHit.Value; _view.aimedThing = thing; _view.aimedCell = precise ? ray.GetPoint(closest).ToIntVec3() : thing.Position; }
                         continue;
                     }
-                    if (TryRaycastThing(thing, ray, out var hit) && hit < closest)
+                    if (TryRaycastThing(thing, ray, out var hit, pickOpenDoors) && hit < closest)
                     {
                         closest = hit; _view.aimedThing = thing; _view.aimedCell = precise ? ray.GetPoint(hit + .001f).ToIntVec3() : thing.Position;
                         if (!precise && (thing is Building_Storage || thing is Blueprint || thing is Frame))
@@ -1894,7 +1898,8 @@ namespace Recovery.Rim3D
                     int preferredPriority = 0;
                     foreach (var thing in plant.Position.GetThingList(_view.map))
                     {
-                        if (!_view.CanCycleAimTarget(thing) || thing.def.category == ThingCategory.Plant) continue;
+                        if (!_view.CanCycleAimTarget(thing) || thing.def.category == ThingCategory.Plant ||
+                            thing is Building_Door plantCellDoor && plantCellDoor.Open) continue;
                         int priority = thing is Pawn ? 4 :
                             thing.def.category == ThingCategory.Building || thing is Blueprint || thing is Frame ? 3 :
                             thing.def.IsWeapon ? 2 : 1;
@@ -1908,7 +1913,8 @@ namespace Recovery.Rim3D
                 // Looking up at a wall targets the roof above the actual hit tile.
                 // A wall face otherwise hides the ceiling plane behind its bounds.
                 if (!precise && _view.buildTool == null && ray.direction.y > .01f && _view.aimedThing is Building roofHolder &&
-                    roofHolder.def.holdsRoof && !roofHolder.def.mineable && roofHolder.Faction == Faction.OfPlayer)
+                    roofHolder.def.holdsRoof && !roofHolder.def.mineable && roofHolder.Faction == Faction.OfPlayer &&
+                    !(roofHolder is Building_Door roofDoor && roofDoor.Open))
                 {
                     var point = ray.GetPoint(closest + .001f);
                     roofCell = new IntVec3(Mathf.FloorToInt(point.x), 0, Mathf.FloorToInt(point.z));
@@ -1931,7 +1937,7 @@ namespace Recovery.Rim3D
                 thing.Map == _view.map && thing != _view.ControlledPawn &&
                 (thing is Pawn || thing is Blueprint || thing is Frame ||
                  thing.def.category == ThingCategory.Item || thing.def.category == ThingCategory.Plant ||
-                 thing.def.category == ThingCategory.Building) && !(thing is Building_Door door && door.Open);
+                 thing.def.category == ThingCategory.Building);
 
             internal void ResetAimCycle()
             {
@@ -2026,11 +2032,11 @@ namespace Recovery.Rim3D
                 if (table == null || !table.Spawned || table.Map != _view.map) return;
                 if (table.BillStack.Count == 0)
                 {
-                    if (!Rim3DMultiplayer.Simulating) _view.ChooseManualRecipe(table);
+                    if (!RimVisionMultiplayer.Simulating) _view.ChooseManualRecipe(table);
                     else _view.SayAction("Rim3D_AddRecipeHint".Translate().ToString());
                     return;
                 }
-                if (_view.SyncAction(Rim3DAction.BillWork, table)) return;
+                if (_view.SyncAction(RimVisionAction.BillWork, table)) return;
                 if (_view.ControlledPawn.Drafted) _view.controller.SetCombat(false);
                 string failure = _view.ManualActionFailure(table, "Bill");
                 if (failure != null) { _view.SayAction(failure); return; }
@@ -2147,10 +2153,10 @@ namespace Recovery.Rim3D
 
             internal void BuildFPVRoof(IntVec3 cell, bool procedural = false)
             {
-                if (Rim3DMultiplayer.LocalInput)
+                if (RimVisionMultiplayer.LocalInput)
                 {
-                    Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand
-                    { Action = Rim3DAction.BuildRoof, Cell = cell, Count = procedural ? 1 : 0 });
+                    RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand
+                    { Action = RimVisionAction.BuildRoof, Cell = cell, Count = procedural ? 1 : 0 });
                     return;
                 }
                 string failure = _view.RoofPlacementFailure(cell);
@@ -2282,10 +2288,10 @@ namespace Recovery.Rim3D
 
             internal void RemoveFPVRoof(IntVec3 cell)
             {
-                if (Rim3DMultiplayer.LocalInput)
+                if (RimVisionMultiplayer.LocalInput)
                 {
-                    Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand
-                    { Action = Rim3DAction.RemoveRoof, Cell = cell });
+                    RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand
+                    { Action = RimVisionAction.RemoveRoof, Cell = cell });
                     return;
                 }
                 string failure = _view.RoofRemovalFailure(cell);
@@ -2328,7 +2334,7 @@ namespace Recovery.Rim3D
 
             internal void DesignateAndWork(Designator designator, string kind)
             {
-                if (_view.SyncAction(Rim3DAction.Designate, kind: kind)) return;
+                if (_view.SyncAction(RimVisionAction.Designate, kind: kind)) return;
                 if (_view.aimedThing == null) return;
                 if (kind == "Cut" || kind == "Harvest") { _view.WorkOnTarget(kind); return; }
                 // Match the game's Orders category: cutting mature trees requires
@@ -2346,7 +2352,7 @@ namespace Recovery.Rim3D
 
             internal void BeginConstruction(Thing target)
             {
-                if (_view.SyncAction(Rim3DAction.Build, target)) return;
+                if (_view.SyncAction(RimVisionAction.Build, target)) return;
                 if (target is Blueprint_Install install)
                 {
                     _view.StartFPVInstall(install);
@@ -2386,7 +2392,7 @@ namespace Recovery.Rim3D
 
             internal void ContinueConstruction()
             {
-                if (Rim3DMultiplayer.LocalInput) return;
+                if (RimVisionMultiplayer.LocalInput) return;
                 if (_view.constructionDef == null || _view.controller.IsActing || !_view.constructionCell.InBounds(_view.map)) return;
                 foreach (var thing in _view.constructionCell.GetThingList(_view.map))
                 {
@@ -2552,18 +2558,18 @@ namespace Recovery.Rim3D
                     var reinstallReport = _view.buildTool.CanDesignateCell(cell);
                     if (!reinstallReport.Accepted) { _view.SayAction(reinstallReport.Reason ?? "Rim3D_CannotBuildHere".Translate().ToString()); return; }
                     var target = _view.buildTool.ReinstallTarget;
-                    if (Rim3DMultiplayer.LocalInput)
-                        Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand
-                        { Action = Rim3DAction.Reinstall, Target = target, Cell = cell, Rotation = _view.buildRotation });
+                    if (RimVisionMultiplayer.LocalInput)
+                        RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand
+                        { Action = RimVisionAction.Reinstall, Target = target, Cell = cell, Rotation = _view.buildRotation });
                     else _view.PlaceFPVReinstall(target, cell, _view.buildRotation);
                     _view.buildTool = null;
                     return;
                 }
-                if (Rim3DMultiplayer.LocalInput)
+                if (RimVisionMultiplayer.LocalInput)
                 {
-                    Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand
+                    RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand
                     {
-                        Action = Rim3DAction.Place, Cell = cell, BuildDef = _view.buildTool.PlacingDef,
+                        Action = RimVisionAction.Place, Cell = cell, BuildDef = _view.buildTool.PlacingDef,
                         Stuff = _view.buildTool.StuffDef, Rotation = _view.buildRotation
                     });
                     return;
@@ -2577,7 +2583,7 @@ namespace Recovery.Rim3D
 
             internal void CancelFPVPlan()
             {
-                if (_view.SyncAction(Rim3DAction.CancelPlan)) return;
+                if (_view.SyncAction(RimVisionAction.CancelPlan)) return;
                 Thing target = _view.aimedThing;
                 if (!(target is Blueprint) && !(target is Frame) && _view.aimedCell.InBounds(_view.map))
                     foreach (var thing in _view.aimedCell.GetThingList(_view.map))
@@ -2604,7 +2610,7 @@ namespace Recovery.Rim3D
                 var model = _view.ConstructionModel(def);
                 if (model != null) return Mathf.Max(.06f, model.Height);
                 var thing = def as ThingDef;
-                return thing != null && (thing.Fillage == FillCategory.Full || thing.mineable) ? 2 :
+                return thing != null && (thing.Fillage == FillCategory.Full || thing.mineable) ? _view.SolidBuildingHeight(thing) :
                     thing != null && thing.IsDoor ? 1.7f : .65f;
             }
 
@@ -2668,11 +2674,11 @@ namespace Recovery.Rim3D
                 if (cache.TryGetValue(source, out var material)) return material;
                 // Derived building materials already contain surface UV and texture settings.
                 material = new Material(source.shader == _view.shader ? source : _view.ConvertMaterial(source, false)) { hideFlags = HideFlags.DontSave, renderQueue = 3000 };
-                material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                material.SetFloat("_SrcBlend", ModAssets.BlendSrcAlpha);
+                material.SetFloat("_DstBlend", ModAssets.BlendOneMinusSrcAlpha);
                 material.SetFloat("_ZWrite", 0);
                 material.SetFloat("_Ghost", wall ? .14f : .35f);
-                if (wall) material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Back);
+                if (wall) material.SetFloat("_Cull", ModAssets.CullBack);
                 material.SetInt("_StencilWriteMask", 0);
                 material.SetFloat("_Unlit", .65f);
                 _view.materials.Add(material);
@@ -2968,11 +2974,11 @@ namespace Recovery.Rim3D
                     stuff = command.StuffDef?.stuffProps?.CanMake(def) == true
                         ? command.StuffDef : GenStuff.DefaultStuffFor(def);
                 var rotation = def is ThingDef thingDef && thingDef.rotatable ? blueprint.Rotation : Rot4.North;
-                if (Rim3DMultiplayer.LocalInput)
+                if (RimVisionMultiplayer.LocalInput)
                 {
-                    Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand
+                    RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand
                     {
-                        Action = Rim3DAction.ReplacePlan, Target = blueprint, BuildDef = def,
+                        Action = RimVisionAction.ReplacePlan, Target = blueprint, BuildDef = def,
                         Stuff = stuff, Rotation = rotation
                     });
                     return;
@@ -3026,7 +3032,7 @@ namespace Recovery.Rim3D
         {
             internal void EquipFPVWeapon()
             {
-                if (_view.SyncAction(Rim3DAction.Equip)) return;
+                if (_view.SyncAction(RimVisionAction.Equip)) return;
                 var pawn = _view.ControlledPawn;
                 var target = _view.aimedThing as ThingWithComps;
                 if (target == null || !target.def.IsWeapon || target.TryGetComp<CompEquippable>() == null ||
@@ -3092,9 +3098,9 @@ namespace Recovery.Rim3D
                 }
                 // Recipe selection is local UI; synchronize the chosen recipe or
                 // bill work afterwards, so an empty table can open its menu in MP.
-                if (!Rim3DMultiplayer.Simulating && !_view.controller.IsResting && _view.aimedThing is Building_WorkTable workTable)
+                if (!RimVisionMultiplayer.Simulating && !_view.controller.IsResting && _view.aimedThing is Building_WorkTable workTable)
                 { _view.StartFPVBillWork(workTable); return; }
-                if (_view.SyncAction(Rim3DAction.Interact)) return;
+                if (_view.SyncAction(RimVisionAction.Interact)) return;
                 if (_view.controller.IsResting) { _view.SayAction("Rim3D_StandUpHint".Translate().ToString()); return; }
                 if (_view.aimedThing == null) { _view.SayAction("Rim3D_AimInteractionHint".Translate().ToString()); return; }
                 if (_view.HasCarryPlacement(_view.aimedThing)) { _view.PlaceCarriedFPV(_view.aimedThing); return; }
@@ -3142,7 +3148,7 @@ namespace Recovery.Rim3D
 
             internal void ClaimFPVBuilding()
             {
-                if (_view.SyncAction(Rim3DAction.ClaimBuilding)) return;
+                if (_view.SyncAction(RimVisionAction.ClaimBuilding)) return;
                 if (!_view.CanClaimFPVBuilding(_view.aimedThing))
                 { _view.SayAction("Rim3D_ActionUnavailable".Translate().ToString()); return; }
                 new Designator_Claim().DesignateThing(_view.aimedThing);
@@ -3152,7 +3158,7 @@ namespace Recovery.Rim3D
 
             internal bool WorkOnTarget(string kind)
             {
-                if (_view.SyncAction(Rim3DAction.Work, kind: kind)) return true;
+                if (_view.SyncAction(RimVisionAction.Work, kind: kind)) return true;
                 if (_view.ControlledPawn.Drafted) _view.controller.SetCombat(false);
                 _view.constructionDef = null;
                 var job = _view.WorkJob(_view.aimedThing, kind);
@@ -3173,8 +3179,8 @@ namespace Recovery.Rim3D
                 _view.CancelSimulationConstruction();
                 // Queue cancellation before the native callback queues its own MP command.
                 // The authoritative MapView is separate from this local UI view.
-                if (Rim3DMultiplayer.LocalInput)
-                    Rim3DMultiplayer.Send?.Invoke(_view, new Rim3DCommand { Action = Rim3DAction.CancelConstruction });
+                if (RimVisionMultiplayer.LocalInput)
+                    RimVisionMultiplayer.Send?.Invoke(_view, new RimVisionCommand { Action = RimVisionAction.CancelConstruction });
                 callback();
             }
 
@@ -3196,6 +3202,7 @@ namespace Recovery.Rim3D
                 switch (action)
                 {
                     case ContextAction.Reinstall: _view.SelectFPVReinstall(_view.aimedThing); break;
+                    case ContextAction.MakeWallWindow: MakeWallWindow(_view.aimedThing); break;
                     case ContextAction.Interact: _view.InteractFPV(); break;
                     case ContextAction.ClaimBuilding: _view.ClaimFPVBuilding(); break;
                     case ContextAction.Bills: _view.OpenFPVBills((Building_WorkTable)_view.aimedThing); break;
@@ -3245,7 +3252,7 @@ namespace Recovery.Rim3D
             {
                 if (!PawnControl.CanUseCombatSkill(_view.ControlledPawn, SkillDefOf.Melee))
                 { _view.SayAction("Rim3D_MeleeDisabled".Translate().ToString()); return; }
-                if (_view.SyncAction(Rim3DAction.Melee)) return;
+                if (_view.SyncAction(RimVisionAction.Melee)) return;
                 var pawn = _view.ControlledPawn;
                 if (pawn == null || Find.TickManager.Paused) return;
                 if (_view.aimedThing == null) { _view.SayAction("Rim3D_AimMeleeHint".Translate().ToString()); return; }
@@ -3392,7 +3399,7 @@ namespace Recovery.Rim3D
                         geometry.ApplyPlantWind(mesh);
                         // The shader turns each card toward the view. Include every yaw.
                         var bounds = mesh.bounds;
-                        bounds.Expand(new Vector3(.55f, 0, .55f));
+                        bounds.size += new Vector3(.55f, 0, .55f);
                         mesh.bounds = bounds;
                     }
                 }

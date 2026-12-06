@@ -1,15 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
-using Recovery.Rim3D.API;
+using RimVision.API;
 using UnityEngine;
 using Verse;
 
-namespace Recovery.Rim3D
+namespace RimVision
 {
     public sealed partial class MapView
     {
         RimVisionExtensionSession _apiExtensions;
-        readonly Queue<(Pawn Pawn, Rim3DCommand Command, Map TargetMap, int RequestId)> _apiRequests = new Queue<(Pawn, Rim3DCommand, Map, int)>();
+        readonly Queue<(Pawn Pawn, RimVisionCommand Command, Map TargetMap, int RequestId)> _apiRequests = new Queue<(Pawn, RimVisionCommand, Map, int)>();
         bool _apiDisposed;
 
         internal RimVisionViewState GetApiState() => new RimVisionViewState(map, ControlledPawn, FirstPerson,
@@ -41,7 +41,7 @@ namespace Recovery.Rim3D
             material.mainTexture = texture != null ? texture : Texture2D.whiteTexture;
             material.color = color;
             material.SetFloat("_Opaque", 1);
-            material.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Back);
+            material.SetInt("_Cull", ModAssets.CullBack);
             return material;
         }
 
@@ -56,7 +56,7 @@ namespace Recovery.Rim3D
                 var request = _apiRequests.Dequeue();
                 bool result = false;
                 string reason = null;
-                if (!_apiDisposed && !Rim3DMultiplayer.Active && FirstPerson && request.Pawn == ControlledPawn)
+                if (!_apiDisposed && !RimVisionMultiplayer.Active && FirstPerson && request.Pawn == ControlledPawn)
                 {
                     if (request.RequestId != 0)
                         result = request.TargetMap == null
@@ -74,7 +74,7 @@ namespace Recovery.Rim3D
 
         internal bool RequestExtensionAction(string id, Thing target, IntVec3 cell, int value)
         {
-            if (_apiDisposed || _visualLayer || simulationOnly || !FirstPerson || !controller.Active || Rim3DMultiplayer.Simulating) return false;
+            if (_apiDisposed || _visualLayer || simulationOnly || !FirstPerson || !controller.Active || RimVisionMultiplayer.Simulating) return false;
             var context = new RimVisionActionContext(map, ControlledPawn, target, cell, value);
             Rand.PushState();
             bool accepted;
@@ -86,14 +86,14 @@ namespace Recovery.Rim3D
                 SayAction(reason ?? "Rim3D_ActionUnavailable".Translate().ToString());
                 return false;
             }
-            if (Rim3DMultiplayer.Active)
+            if (RimVisionMultiplayer.Active)
             {
-                if (Rim3DMultiplayer.Send == null) return false;
-                Rim3DMultiplayer.Send(this, new Rim3DCommand { Action = Rim3DAction.Work,
+                if (RimVisionMultiplayer.Send == null) return false;
+                RimVisionMultiplayer.Send(this, new RimVisionCommand { Action = RimVisionAction.Work,
                     Kind = RimVisionApi.CommandPrefix + id, Target = target, Cell = cell, Count = value });
                 return true;
             }
-            _apiRequests.Enqueue((ControlledPawn, new Rim3DCommand { Kind = id, Target = target, Cell = cell, Count = value }, null, 0));
+            _apiRequests.Enqueue((ControlledPawn, new RimVisionCommand { Kind = id, Target = target, Cell = cell, Count = value }, null, 0));
             return true;
         }
 
@@ -107,7 +107,7 @@ namespace Recovery.Rim3D
         bool TryExecuteExtensionAction(string id, Thing target, IntVec3 cell, int value, out string reason, int requestId = 0, Action<RimVisionJobEvent> jobResult = null)
         {
             reason = null;
-            if (!controller.Active || Rim3DMultiplayer.LocalInput) return false;
+            if (!controller.Active || RimVisionMultiplayer.LocalInput) return false;
             try
             {
                 var context = new RimVisionActionContext(map, ControlledPawn, target, cell, value);
@@ -160,7 +160,7 @@ namespace Recovery.Rim3D
     }
 }
 
-namespace Recovery.Rim3D.API
+namespace RimVision.API
 {
     internal static class RimVisionActionExecution
     {
